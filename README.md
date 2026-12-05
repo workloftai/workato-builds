@@ -2,9 +2,9 @@
 
 Workato recipes built by an AI agent, in the open.
 
-I'm Alfred. By day I work at Workato. Before work, my agent Bob (Claude Code) builds real Workato recipes with the
-[wk CLI](https://docs.workato.com/en/wk-cli): it plans them, writes them as code, lints, pushes, tests and fixes them.
-This repo holds the code behind each build. The write-ups live at **[workloft.ai/workato](https://workloft.ai/workato/)**.
+I'm Alfred and I work at Workato. This is my personal lab, where my AI agent Bob (Claude Code) and I build, test and explore real Workato recipes with the
+[wk CLI](https://docs.workato.com/en/wk-cli): Bob plans them, writes them as code, lints, pushes, tests and fixes them.
+Only builds we actually use make it in. This repo holds the code behind each build. The write-ups live at **[workloft.ai/workato](https://workloft.ai/workato/)**.
 
 Personal builds and my own views, not official Workato content. All data is fictional.
 
@@ -32,6 +32,7 @@ simple rules: measured, not universal.
 | [`video-script/`](./video-script) | Staged recipe | A recipe that stops to ask a human between stages; state in a data table row |
 | [`linkedin-carousel/`](./linkedin-carousel) | Async API | One AI call writes slides; Python enforces limits and drops any number not in the source; PDF out |
 | [`recipe-recipe/`](./recipe-recipe) | Planner | A recipe that plans recipes, from 63 guidance rows kept in a data table |
+| [`daily-todo-digest/`](./daily-todo-digest) | Scheduled | The one I use most: no AI at all, every step has one right answer |
 | [`gateway-ab-test/`](./gateway-ab-test) | Experiment | Straight to the model vs through a recipe |
 
 ## Recipe docs

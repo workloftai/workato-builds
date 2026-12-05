@@ -30,8 +30,9 @@ ACTIONS = {
     ("open_ai_utility", "analyse_document"): "AI by Workato",
 }
 CONNECTORS = {"rest": "HTTP", "py_eval": "Python", "workato_db_table": "Data tables", "workato_recipe_function": "Recipe functions",
-              "workato_api_platform": "API Platform", "open_ai_utility": "AI by Workato", "workato_variable": "Variables"}
-CONTROL = {"if": "If", "else": "Else", "try": "Monitor (try)", "catch": "On error", "stop": "Stop job", "repeat": "Repeat",
+              "workato_api_platform": "API Platform", "open_ai_utility": "AI by Workato", "workato_variable": "Variables",
+              "google_sheets": "Google Sheets", "gmail": "Gmail", "clock": "Scheduler", "salesforce": "Salesforce", "slack_bot": "Workbot for Slack"}
+CONTROL = {"if": "If", "elsif": "Else if", "else": "Else", "try": "Monitor (try)", "catch": "On error", "stop": "Stop job", "repeat": "Repeat",
            "while_condition": "Repeat while", "foreach": "For each"}
 
 
@@ -114,6 +115,9 @@ def load_build(b):
         elif tprov == "workato_recipe_function":
             start = {"kind": "Recipe function", "detail": "called by other recipes",
                      "in": fields(trig.get("input", {}).get("parameters_schema_json")), "out": fields(trig.get("input", {}).get("result_schema_json"))}
+        elif tprov == "clock":
+            ti = trig.get("input", {})
+            start = {"kind": "Schedule", "detail": f"cron {ti.get('cron_expression', ti.get('time_unit', ''))} {ti.get('timezone', '')}".strip(), "in": [], "out": []}
         else:
             start = {"kind": CONNECTORS.get(tprov, tprov), "detail": trig.get("name", ""), "in": [], "out": []}
         st = steps(trig.get("block"), names)
