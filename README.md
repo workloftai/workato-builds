@@ -34,6 +34,10 @@ simple rules: measured, not universal.
 | [`recipe-recipe/`](./recipe-recipe) | Planner | A recipe that plans recipes, from 63 guidance rows kept in a data table |
 | [`gateway-ab-test/`](./gateway-ab-test) | Experiment | Straight to the model vs through a recipe |
 
+## Recipe docs
+
+Every build folder has a `RECIPES.md`: each recipe, what starts it, every step (tagged AI / FORMULA / ACTION / CONTROL) and what it does, the connections, the data tables and how the recipes call each other. It is generated from the real recipe JSON by [`tools/docgen.py`](./tools/docgen.py), so it is exactly what runs. The same view is on the site, e.g. [workloft.ai/workato/linkedin-carousel.html](https://workloft.ai/workato/linkedin-carousel.html).
+
 ## Using the code
 
 Each builder writes recipe JSON into a linked wk project, then you lint and push:
