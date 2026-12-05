@@ -1,0 +1,162 @@
+{
+ "T01": {
+  "category": "shipping",
+  "sentiment": "calm",
+  "order_id": "ORD-482913",
+  "refund_amount": null,
+  "priority": "normal",
+  "escalate": false
+ },
+ "T02": {
+  "category": "billing",
+  "sentiment": "frustrated",
+  "order_id": "ORD-551204",
+  "refund_amount": 189.99,
+  "priority": "normal",
+  "escalate": false
+ },
+ "T03": {
+  "category": "technical",
+  "sentiment": "angry",
+  "order_id": null,
+  "refund_amount": null,
+  "priority": "urgent",
+  "escalate": true
+ },
+ "T04": {
+  "category": "returns",
+  "sentiment": "calm",
+  "order_id": "ORD-300118",
+  "refund_amount": null,
+  "priority": "normal",
+  "escalate": false
+ },
+ "T05": {
+  "category": "returns",
+  "sentiment": "frustrated",
+  "order_id": "ORD-772010",
+  "refund_amount": 640.0,
+  "priority": "normal",
+  "escalate": true
+ },
+ "T06": {
+  "category": "shipping",
+  "sentiment": "angry",
+  "order_id": "ORD-918822",
+  "refund_amount": 2350.0,
+  "priority": "urgent",
+  "escalate": true
+ },
+ "T07": {
+  "category": "account",
+  "sentiment": "frustrated",
+  "order_id": null,
+  "refund_amount": null,
+  "priority": "low",
+  "escalate": false
+ },
+ "T08": {
+  "category": "account",
+  "sentiment": "calm",
+  "order_id": null,
+  "refund_amount": null,
+  "priority": "normal",
+  "escalate": false
+ },
+ "T09": {
+  "category": "billing",
+  "sentiment": "calm",
+  "order_id": "ORD-640027",
+  "refund_amount": null,
+  "priority": "high",
+  "escalate": false
+ },
+ "T10": {
+  "category": "returns",
+  "sentiment": "calm",
+  "order_id": null,
+  "refund_amount": null,
+  "priority": "normal",
+  "escalate": false
+ },
+ "T11": {
+  "category": "shipping",
+  "sentiment": "frustrated",
+  "order_id": "ORD-118274",
+  "refund_amount": null,
+  "priority": "normal",
+  "escalate": false
+ },
+ "T12": {
+  "category": "technical",
+  "sentiment": "frustrated",
+  "order_id": null,
+  "refund_amount": null,
+  "priority": "urgent",
+  "escalate": false
+ },
+ "T13": {
+  "category": "billing",
+  "sentiment": "calm",
+  "order_id": null,
+  "refund_amount": null,
+  "priority": "normal",
+  "escalate": false
+ },
+ "T14": {
+  "category": "billing",
+  "sentiment": "calm",
+  "order_id": "ORD-660391",
+  "refund_amount": 45.0,
+  "priority": "normal",
+  "escalate": false
+ },
+ "T15": {
+  "category": "shipping",
+  "sentiment": "angry",
+  "order_id": "ORD-701555",
+  "refund_amount": null,
+  "priority": "urgent",
+  "escalate": true
+ },
+ "T16": {
+  "category": "account",
+  "sentiment": "calm",
+  "order_id": null,
+  "refund_amount": null,
+  "priority": "low",
+  "escalate": false
+ },
+ "T17": {
+  "category": "returns",
+  "sentiment": "calm",
+  "order_id": "ORD-845002",
+  "refund_amount": 74.5,
+  "priority": "normal",
+  "escalate": false
+ },
+ "T18": {
+  "category": "technical",
+  "sentiment": "calm",
+  "order_id": null,
+  "refund_amount": null,
+  "priority": "urgent",
+  "escalate": false
+ },
+ "T19": {
+  "category": "billing",
+  "sentiment": "frustrated",
+  "order_id": "ORD-390071",
+  "refund_amount": null,
+  "priority": "normal",
+  "escalate": false
+ },
+ "T20": {
+  "category": "billing",
+  "sentiment": "angry",
+  "order_id": "ORD-512990",
+  "refund_amount": 1180.0,
+  "priority": "high",
+  "escalate": true
+ }
+}

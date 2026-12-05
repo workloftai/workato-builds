@@ -1,0 +1,25 @@
+{
+ "as": "ask_gateway",
+ "comment": "",
+ "input": {
+  "disable_retries": "false",
+  "request": {
+   "body": "=''",
+   "content_type": "application/json",
+   "method": "POST",
+   "url": "https://ai.workato.com/v1/chat/completions"
+  },
+  "request_name": "Ask Model Gateway (judgement only)",
+  "response": {
+   "output_type": "json"
+  },
+  "wait_for_response": "true"
+ },
+ "keyword": "action",
+ "name": "make_request_v2",
+ "number": 1,
+ "provider": "rest",
+ "skip": false,
+ "uuid": "ab-gateway-call-0001",
+ "wizardFinished": true
+}

@@ -1,0 +1,306 @@
+{
+ "A": {
+  "calls": 60,
+  "ok": 60,
+  "errors": 0,
+  "wall_median_s": 7.015831525437534,
+  "wall_p90_s": 9.367123660445214,
+  "wall_mean_s": 7.396514584155132,
+  "gateway_median_s": 6.6615,
+  "tokens_in_mean": 371.75,
+  "tokens_out_mean": 395.4166666666667,
+  "reasoning_mean": 249.6,
+  "cost_per_ticket_usd": 0.0008837708333333333,
+  "cost_per_10k_tickets_usd": 8.837708333333333,
+  "field_accuracy": {
+   "category": 0.85,
+   "sentiment": 0.8833333333333333,
+   "order_id": 1.0,
+   "refund_amount": 1.0,
+   "priority": 0.9333333333333333,
+   "escalate": 1.0
+  },
+  "tickets_all_fields_right": 0.75,
+  "deterministic_field_accuracy": 0.9833333333333334,
+  "misses": [
+   {
+    "ticket": "T08",
+    "round": 1,
+    "field": "category",
+    "expected": "account",
+    "got": "billing"
+   },
+   {
+    "ticket": "T13",
+    "round": 1,
+    "field": "category",
+    "expected": "billing",
+    "got": "technical"
+   },
+   {
+    "ticket": "T14",
+    "round": 1,
+    "field": "category",
+    "expected": "billing",
+    "got": "returns"
+   },
+   {
+    "ticket": "T05",
+    "round": 2,
+    "field": "category",
+    "expected": "returns",
+    "got": "billing"
+   },
+   {
+    "ticket": "T08",
+    "round": 2,
+    "field": "category",
+    "expected": "account",
+    "got": "billing"
+   },
+   {
+    "ticket": "T13",
+    "round": 2,
+    "field": "category",
+    "expected": "billing",
+    "got": "technical"
+   },
+   {
+    "ticket": "T08",
+    "round": 3,
+    "field": "category",
+    "expected": "account",
+    "got": "billing"
+   },
+   {
+    "ticket": "T13",
+    "round": 3,
+    "field": "category",
+    "expected": "billing",
+    "got": "technical"
+   },
+   {
+    "ticket": "T14",
+    "round": 3,
+    "field": "category",
+    "expected": "billing",
+    "got": "returns"
+   },
+   {
+    "ticket": "T07",
+    "round": 1,
+    "field": "sentiment",
+    "expected": "frustrated",
+    "got": "calm"
+   },
+   {
+    "ticket": "T07",
+    "round": 2,
+    "field": "sentiment",
+    "expected": "frustrated",
+    "got": "calm"
+   },
+   {
+    "ticket": "T14",
+    "round": 2,
+    "field": "sentiment",
+    "expected": "calm",
+    "got": "frustrated"
+   },
+   {
+    "ticket": "T05",
+    "round": 3,
+    "field": "sentiment",
+    "expected": "frustrated",
+    "got": "angry"
+   },
+   {
+    "ticket": "T07",
+    "round": 3,
+    "field": "sentiment",
+    "expected": "frustrated",
+    "got": "calm"
+   },
+   {
+    "ticket": "T14",
+    "round": 3,
+    "field": "sentiment",
+    "expected": "calm",
+    "got": "frustrated"
+   },
+   {
+    "ticket": "T19",
+    "round": 3,
+    "field": "sentiment",
+    "expected": "frustrated",
+    "got": "calm"
+   },
+   {
+    "ticket": "T13",
+    "round": 1,
+    "field": "priority",
+    "expected": "normal",
+    "got": "low"
+   },
+   {
+    "ticket": "T13",
+    "round": 2,
+    "field": "priority",
+    "expected": "normal",
+    "got": "low"
+   },
+   {
+    "ticket": "T05",
+    "round": 3,
+    "field": "priority",
+    "expected": "normal",
+    "got": "high"
+   },
+   {
+    "ticket": "T13",
+    "round": 3,
+    "field": "priority",
+    "expected": "normal",
+    "got": "low"
+   }
+  ]
+ },
+ "B": {
+  "calls": 60,
+  "ok": 60,
+  "errors": 0,
+  "wall_median_s": 5.258148935623467,
+  "wall_p90_s": 6.973777506873012,
+  "wall_mean_s": 5.4438290998029215,
+  "gateway_median_s": 4.482,
+  "tokens_in_mean": 172.75,
+  "tokens_out_mean": 233.5,
+  "reasoning_mean": 104.53333333333333,
+  "cost_per_ticket_usd": 0.0005101875,
+  "cost_per_10k_tickets_usd": 5.101875,
+  "field_accuracy": {
+   "category": 0.9333333333333333,
+   "sentiment": 0.8166666666666667,
+   "order_id": 1.0,
+   "refund_amount": 1.0,
+   "priority": 0.9833333333333333,
+   "escalate": 1.0
+  },
+  "tickets_all_fields_right": 0.7666666666666667,
+  "deterministic_field_accuracy": 0.9958333333333333,
+  "misses": [
+   {
+    "ticket": "T08",
+    "round": 1,
+    "field": "category",
+    "expected": "account",
+    "got": "billing"
+   },
+   {
+    "ticket": "T08",
+    "round": 2,
+    "field": "category",
+    "expected": "account",
+    "got": "billing"
+   },
+   {
+    "ticket": "T14",
+    "round": 2,
+    "field": "category",
+    "expected": "billing",
+    "got": "returns"
+   },
+   {
+    "ticket": "T08",
+    "round": 3,
+    "field": "category",
+    "expected": "account",
+    "got": "billing"
+   },
+   {
+    "ticket": "T07",
+    "round": 1,
+    "field": "sentiment",
+    "expected": "frustrated",
+    "got": "calm"
+   },
+   {
+    "ticket": "T14",
+    "round": 1,
+    "field": "sentiment",
+    "expected": "calm",
+    "got": "frustrated"
+   },
+   {
+    "ticket": "T17",
+    "round": 1,
+    "field": "sentiment",
+    "expected": "calm",
+    "got": "frustrated"
+   },
+   {
+    "ticket": "T05",
+    "round": 2,
+    "field": "sentiment",
+    "expected": "frustrated",
+    "got": "angry"
+   },
+   {
+    "ticket": "T07",
+    "round": 2,
+    "field": "sentiment",
+    "expected": "frustrated",
+    "got": "calm"
+   },
+   {
+    "ticket": "T14",
+    "round": 2,
+    "field": "sentiment",
+    "expected": "calm",
+    "got": "frustrated"
+   },
+   {
+    "ticket": "T17",
+    "round": 2,
+    "field": "sentiment",
+    "expected": "calm",
+    "got": "frustrated"
+   },
+   {
+    "ticket": "T19",
+    "round": 2,
+    "field": "sentiment",
+    "expected": "frustrated",
+    "got": "calm"
+   },
+   {
+    "ticket": "T07",
+    "round": 3,
+    "field": "sentiment",
+    "expected": "frustrated",
+    "got": "calm"
+   },
+   {
+    "ticket": "T14",
+    "round": 3,
+    "field": "sentiment",
+    "expected": "calm",
+    "got": "frustrated"
+   },
+   {
+    "ticket": "T17",
+    "round": 3,
+    "field": "sentiment",
+    "expected": "calm",
+    "got": "frustrated"
+   },
+   {
+    "ticket": "T05",
+    "round": 2,
+    "field": "priority",
+    "expected": "normal",
+    "got": "high"
+   }
+  ]
+ }
+}

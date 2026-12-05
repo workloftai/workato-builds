@@ -1,0 +1,294 @@
+{
+ "as": "receive_request_d36b",
+ "block": [],
+ "dynamicPickListSelection": {
+  "request.content_type": "JSON",
+  "response.content_type": "JSON",
+  "response.responses.0.http_status_code": "202 - Accepted"
+ },
+ "extended_input_schema": [],
+ "extended_output_schema": [
+  {
+   "extends_schema": false,
+   "label": "Context",
+   "name": "context",
+   "properties": [
+    {
+     "control_type": "text",
+     "extends_schema": false,
+     "label": "Calling IP address",
+     "name": "calling_ip",
+     "optional": true,
+     "type": "string"
+    },
+    {
+     "extends_schema": false,
+     "label": "Access profile",
+     "name": "access_profile",
+     "properties": [
+      {
+       "control_type": "integer",
+       "extends_schema": false,
+       "label": "Access profile ID",
+       "name": "id",
+       "optional": true,
+       "parse_output": "integer_conversion",
+       "type": "integer"
+      },
+      {
+       "control_type": "text",
+       "extends_schema": false,
+       "label": "Access profile name",
+       "name": "name",
+       "optional": true,
+       "type": "string"
+      },
+      {
+       "control_type": "text",
+       "extends_schema": false,
+       "label": "Access profile authentication type",
+       "name": "type",
+       "optional": true,
+       "type": "string"
+      }
+     ],
+     "type": "object"
+    },
+    {
+     "extends_schema": false,
+     "label": "API client",
+     "name": "client",
+     "properties": [
+      {
+       "control_type": "text",
+       "extends_schema": false,
+       "label": "API client ID",
+       "name": "id",
+       "optional": true,
+       "type": "string"
+      },
+      {
+       "control_type": "text",
+       "extends_schema": false,
+       "label": "API client name",
+       "name": "name",
+       "optional": true,
+       "type": "string"
+      }
+     ],
+     "type": "object"
+    },
+    {
+     "extends_schema": false,
+     "label": "JWT claims",
+     "name": "jwt_payload",
+     "properties": [
+      {
+       "control_type": "integer",
+       "extends_schema": false,
+       "label": "Issued At",
+       "name": "iat",
+       "optional": true,
+       "parse_output": "date_time_conversion",
+       "render_input": "date_time_conversion",
+       "type": "date_time"
+      },
+      {
+       "control_type": "integer",
+       "extends_schema": false,
+       "label": "Not Before",
+       "name": "nbf",
+       "optional": true,
+       "parse_output": "date_time_conversion",
+       "render_input": "date_time_conversion",
+       "type": "date_time"
+      },
+      {
+       "control_type": "integer",
+       "extends_schema": false,
+       "label": "Expiration Time",
+       "name": "exp",
+       "optional": true,
+       "parse_output": "date_time_conversion",
+       "render_input": "date_time_conversion",
+       "type": "date_time"
+      },
+      {
+       "control_type": "text",
+       "extends_schema": false,
+       "label": "Audience",
+       "name": "aud",
+       "optional": true,
+       "type": "string"
+      },
+      {
+       "control_type": "text",
+       "extends_schema": false,
+       "label": "JWT ID",
+       "name": "jti",
+       "optional": true,
+       "type": "string"
+      },
+      {
+       "control_type": "text",
+       "extends_schema": false,
+       "label": "Issuer",
+       "name": "iss",
+       "optional": true,
+       "type": "string"
+      }
+     ],
+     "type": "object"
+    },
+    {
+     "extends_schema": false,
+     "label": "Token introspection",
+     "name": "introspect",
+     "properties": [
+      {
+       "extends_schema": false,
+       "label": "Response Body",
+       "name": "payload",
+       "properties": [
+        {
+         "control_type": "checkbox",
+         "extends_schema": false,
+         "label": "Active",
+         "name": "active",
+         "optional": true,
+         "parse_output": "boolean_conversion",
+         "render_input": "boolean_conversion",
+         "toggle_field": {
+          "control_type": "text",
+          "label": "Active",
+          "name": "active",
+          "optional": true,
+          "toggle_hint": "Use custom value",
+          "type": "boolean"
+         },
+         "toggle_hint": "Select from option list",
+         "type": "boolean"
+        },
+        {
+         "control_type": "text",
+         "extends_schema": false,
+         "label": "Scope",
+         "name": "scope",
+         "optional": true,
+         "type": "string"
+        },
+        {
+         "control_type": "text",
+         "extends_schema": false,
+         "label": "Client ID",
+         "name": "client_id",
+         "optional": true,
+         "type": "string"
+        },
+        {
+         "control_type": "text",
+         "extends_schema": false,
+         "label": "Username",
+         "name": "username",
+         "optional": true,
+         "type": "string"
+        },
+        {
+         "control_type": "text",
+         "extends_schema": false,
+         "label": "Token type",
+         "name": "token_type",
+         "optional": true,
+         "type": "string"
+        },
+        {
+         "control_type": "text",
+         "extends_schema": false,
+         "label": "Exp",
+         "name": "exp",
+         "optional": true,
+         "type": "string"
+        }
+       ],
+       "type": "object"
+      }
+     ],
+     "type": "object"
+    }
+   ],
+   "type": "object"
+  },
+  {
+   "deprecated": true,
+   "extends_schema": false,
+   "label": "Request parameters",
+   "name": "request",
+   "properties": [
+    {
+     "control_type": "text",
+     "deprecated": true,
+     "extends_schema": false,
+     "label": "Story",
+     "name": "story",
+     "optional": false,
+     "type": "string"
+    },
+    {
+     "control_type": "text",
+     "deprecated": true,
+     "extends_schema": false,
+     "label": "Style",
+     "name": "style",
+     "optional": true,
+     "type": "string"
+    },
+    {
+     "control_type": "text",
+     "deprecated": true,
+     "extends_schema": false,
+     "label": "Target deck URL",
+     "name": "target_deck_url",
+     "optional": true,
+     "type": "string"
+    }
+   ],
+   "type": "object"
+  }
+ ],
+ "input": {
+  "request": {
+   "content_type": "json",
+   "schema": "[{\"name\": \"story\", \"type\": \"string\", \"optional\": false, \"control_type\": \"text\", \"label\": \"Story\"}, {\"name\": \"style\", \"type\": \"string\", \"optional\": true, \"control_type\": \"text\", \"label\": \"Style\"}, {\"name\": \"target_deck_url\", \"type\": \"string\", \"optional\": true, \"control_type\": \"text\", \"label\": \"Target deck URL\"}]"
+  },
+  "response": {
+   "content_type": "json",
+   "responses": [
+    {
+     "body_schema": "[{\"name\":\"status\",\"type\":\"string\",\"optional\":false,\"control_type\":\"text\"},{\"name\":\"message\",\"type\":\"string\",\"optional\":true,\"control_type\":\"text\"}]",
+     "http_status_code": "202",
+     "name": "accepted"
+    }
+   ]
+  }
+ },
+ "keyword": "trigger",
+ "name": "receive_request",
+ "number": 0,
+ "provider": "workato_api_platform",
+ "skip": false,
+ "toggleCfg": {
+  "response.responses.0.http_status_code": true
+ },
+ "uuid": "d36bb7e7-df3f-4339-ad8a-f0964039cdd6",
+ "visible_config_fields": [
+  "request",
+  "request.content_type",
+  "request.schema",
+  "response",
+  "response.content_type",
+  "response.responses",
+  "response.responses.name",
+  "response.responses.http_status_code",
+  "response.responses.body_schema"
+ ]
+}

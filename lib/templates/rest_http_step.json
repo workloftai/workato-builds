@@ -1,0 +1,461 @@
+{
+ "as": "render_recap_pdf",
+ "comment": "",
+ "extended_input_schema": [
+  {
+   "extends_schema": false,
+   "label": "Request",
+   "name": "request",
+   "override": true,
+   "properties": [
+    {
+     "control_type": "select",
+     "default": "GET",
+     "extends_schema": false,
+     "hint": "Select a HTTP method",
+     "label": "Method",
+     "name": "method",
+     "pick_list": [
+      [
+       "GET",
+       "GET"
+      ],
+      [
+       "POST",
+       "POST"
+      ],
+      [
+       "PUT",
+       "PUT"
+      ],
+      [
+       "DELETE",
+       "DELETE"
+      ],
+      [
+       "HEAD",
+       "HEAD"
+      ],
+      [
+       "PATCH",
+       "PATCH"
+      ]
+     ],
+     "type": "string"
+    },
+    {
+     "check_secrets": true,
+     "control_type": "text",
+     "extends_schema": false,
+     "hint": "Provide an <b>absolute URL</b> or <b>relative URL</b> (if <b>Base URL</b> is configured in connection).",
+     "label": "Request URL",
+     "name": "url",
+     "placeholder": "https://api.example.com/v1/leads",
+     "type": "string"
+    },
+    {
+     "control_type": "select",
+     "default": "application/json",
+     "extends_schema": true,
+     "hint": "The API endpoint documentation should define what data it expects",
+     "label": "Request content type",
+     "name": "content_type",
+     "ngIf": "input.request.method === 'POST' || input.request.method === 'PUT' || input.request.method === 'DELETE' || input.request.method === 'PATCH'",
+     "optional": true,
+     "pick_list": [
+      [
+       "JSON request body",
+       "json"
+      ],
+      [
+       "Raw JSON request body",
+       "application/json"
+      ],
+      [
+       "XML",
+       "application/xml"
+      ],
+      [
+       "Text",
+       "text/plain"
+      ],
+      [
+       "URL encoded form",
+       "application/x-www-form-urlencoded"
+      ],
+      [
+       "Binary",
+       "application/octet-stream"
+      ],
+      [
+       "Multipart form",
+       "multipart/form-data"
+      ],
+      [
+       "Multipart alternative",
+       "multipart/alternative"
+      ],
+      [
+       "Multipart digest",
+       "multipart/digest"
+      ],
+      [
+       "Multipart mixed",
+       "multipart/mixed"
+      ],
+      [
+       "Multipart related",
+       "multipart/related"
+      ]
+     ],
+     "type": "string"
+    },
+    {
+     "control_type": "key_value",
+     "empty_list_text": "Refer to the API documentation and add form data to the body of this HTTP request",
+     "empty_list_title": "Does this HTTP request require form data?",
+     "extends_schema": false,
+     "item_label": "Form data",
+     "label": "Request body",
+     "name": "form_body",
+     "ngIf": "input.request.content_type === 'application/x-www-form-urlencoded' && (input.request.method === 'POST' || input.request.method === 'PUT' || input.request.method === 'DELETE' || input.request.method === 'PATCH')",
+     "of": "object",
+     "optional": true,
+     "properties": [
+      {
+       "control_type": "text",
+       "extends_schema": false,
+       "label": "Key",
+       "name": "param",
+       "type": "string"
+      },
+      {
+       "control_type": "text",
+       "extends_schema": false,
+       "label": "Value",
+       "name": "value",
+       "type": "string"
+      }
+     ],
+     "type": "array"
+    },
+    {
+     "extends_schema": false,
+     "item_label": "Part",
+     "label": "Request parts",
+     "list_mode": "static",
+     "name": "parts",
+     "ngIf": "(input.request.content_type === 'multipart/alternative'|| input.request.content_type === 'multipart/digest'|| input.request.content_type === 'multipart/mixed'|| input.request.content_type === 'multipart/related') && (input.request.method === 'POST' || input.request.method === 'PUT' || input.request.method === 'DELETE' || input.request.method === 'PATCH')",
+     "of": "object",
+     "optional": true,
+     "properties": [
+      {
+       "extends_schema": false,
+       "label": "Headers",
+       "list_mode": "static",
+       "name": "headers",
+       "of": "object",
+       "optional": true,
+       "properties": [
+        {
+         "control_type": "text",
+         "extends_schema": false,
+         "label": "Header name",
+         "name": "name",
+         "optional": false,
+         "type": "string"
+        },
+        {
+         "control_type": "text",
+         "extends_schema": false,
+         "label": "Value",
+         "name": "value",
+         "optional": true,
+         "sticky": true,
+         "type": "string"
+        }
+       ],
+       "sticky": true,
+       "type": "array"
+      },
+      {
+       "control_type": "text",
+       "extends_schema": false,
+       "hint": "Raw content of the part",
+       "label": "Raw body",
+       "name": "body",
+       "optional": true,
+       "sticky": true,
+       "type": "string"
+      }
+     ],
+     "type": "array"
+    },
+    {
+     "check_secrets": true,
+     "control_type": "key_value",
+     "empty_list_text": "Add URL parameters to the query string",
+     "empty_list_title": "Does this HTTP request contain a query string?",
+     "extends_schema": false,
+     "item_label": "URL parameter",
+     "label": "Request URL parameters",
+     "name": "parameters",
+     "ngIf": "!(input.request.method === 'POST' || input.request.method === 'PUT' || input.request.method === 'PATCH')",
+     "of": "object",
+     "optional": true,
+     "properties": [
+      {
+       "control_type": "text",
+       "extends_schema": false,
+       "label": "Parameter name",
+       "name": "param",
+       "type": "string"
+      },
+      {
+       "control_type": "text",
+       "extends_schema": false,
+       "label": "Value",
+       "name": "value",
+       "type": "string"
+      }
+     ],
+     "type": "array"
+    },
+    {
+     "check_secrets": true,
+     "control_type": "key_value",
+     "empty_list_text": "Refer to the API documentation and add required headers to this HTTP request",
+     "empty_list_title": "Does this HTTP request require headers?",
+     "extends_schema": false,
+     "item_label": "Header",
+     "label": "Request headers",
+     "name": "headers",
+     "of": "object",
+     "optional": true,
+     "properties": [
+      {
+       "control_type": "text",
+       "extends_schema": false,
+       "label": "Header name",
+       "name": "header",
+       "type": "string"
+      },
+      {
+       "control_type": "text",
+       "extends_schema": false,
+       "label": "Value",
+       "name": "value",
+       "type": "string"
+      }
+     ],
+     "sticky": true,
+     "type": "array"
+    },
+    {
+     "add_field_label": "Add json field",
+     "change_on_blur": true,
+     "control_type": "schema-designer",
+     "empty_schema_title": "Provide JSON input.",
+     "extends_schema": true,
+     "hint": "Use this to define the JSON input.",
+     "label": "Request body schema",
+     "name": "request_body_schema",
+     "ngIf": "(input.request.content_type == 'json' || input.request.content_type == 'multipart/form-data' || input.request.content_type === 'json') && (input.request.method === 'POST' || input.request.method === 'PUT' || input.request.method === 'DELETE' || input.request.method === 'PATCH')",
+     "optional": true,
+     "sample_data_type": "json_input",
+     "schema_field_name_regex": [
+      "\\S",
+      "Field name should not be empty"
+     ],
+     "sticky": true,
+     "type": "string"
+    },
+    {
+     "extends_schema": false,
+     "label": "Request body",
+     "name": "body",
+     "properties": [
+      {
+       "control_type": "text",
+       "extends_schema": false,
+       "label": "Recap",
+       "name": "recap",
+       "optional": false,
+       "sticky": false,
+       "type": "string"
+      },
+      {
+       "control_type": "text",
+       "extends_schema": false,
+       "label": "Job id",
+       "name": "job_id",
+       "optional": true,
+       "sticky": false,
+       "type": "string"
+      }
+     ],
+     "sticky": false,
+     "type": "object"
+    }
+   ],
+   "type": "object"
+  },
+  {
+   "extends_schema": false,
+   "label": "Response",
+   "name": "response",
+   "override": true,
+   "properties": [
+    {
+     "control_type": "select",
+     "default": "json",
+     "extends_schema": true,
+     "hint": "Select expected format of data response type, e.g. JSON or XML. <a href=\"https://docs.workato.com/developing-connectors/http.html#response-type\" target=\"_blank\">Learn more</a>",
+     "label": "Response content type",
+     "name": "output_type",
+     "pick_list": [
+      [
+       "Text",
+       "rawdatatxt"
+      ],
+      [
+       "Binary",
+       "rawdata"
+      ],
+      [
+       "JSON",
+       "json"
+      ],
+      [
+       "XML",
+       "xml2"
+      ],
+      [
+       "Multipart",
+       "multipart"
+      ]
+     ],
+     "type": "string"
+    },
+    {
+     "control_type": "schema-designer",
+     "empty_schema_title": "Describe all fields in your response.",
+     "extends_schema": true,
+     "label": "Response schema",
+     "name": "response_schema",
+     "optional": true,
+     "sample_data_type": "json_http",
+     "sticky": true,
+     "type": "string"
+    }
+   ],
+   "type": "object"
+  }
+ ],
+ "extended_output_schema": [
+  {
+   "extends_schema": false,
+   "label": "Headers",
+   "name": "headers",
+   "type": "object"
+  },
+  {
+   "extends_schema": false,
+   "label": "Response",
+   "name": "response",
+   "properties": [
+    {
+     "control_type": "text",
+     "extends_schema": false,
+     "label": "Status",
+     "name": "status",
+     "optional": true,
+     "type": "string"
+    },
+    {
+     "control_type": "text",
+     "extends_schema": false,
+     "label": "Recap id",
+     "name": "recap_id",
+     "optional": true,
+     "type": "string"
+    },
+    {
+     "control_type": "text",
+     "extends_schema": false,
+     "label": "Pdf url",
+     "name": "pdf_url",
+     "optional": true,
+     "type": "string"
+    },
+    {
+     "control_type": "text",
+     "extends_schema": false,
+     "label": "Html url",
+     "name": "html_url",
+     "optional": true,
+     "type": "string"
+    },
+    {
+     "control_type": "integer",
+     "extends_schema": false,
+     "label": "Pages",
+     "name": "pages",
+     "optional": true,
+     "type": "integer"
+    },
+    {
+     "control_type": "text",
+     "extends_schema": false,
+     "label": "Error",
+     "name": "error",
+     "optional": true,
+     "type": "string"
+    }
+   ],
+   "type": "object"
+  }
+ ],
+ "input": {
+  "disable_retries": "true",
+  "request": {
+   "body": {
+    "job_id": "#{_dp('{\"pill_type\":\"output\",\"provider\":\"workato_recipe_function\",\"line\":\"trigger\",\"path\":[\"parameters\",\"account_name\"]}')}",
+    "recap": "#{_dp('{\"pill_type\": \"output\", \"provider\": \"py_eval\", \"line\": \"final_assemble\", \"path\": [\"output\", \"recap_json\"]}')}"
+   },
+   "content_type": "json",
+   "method": "POST",
+   "request_body_schema": "[{\"name\": \"recap\", \"label\": \"Recap\", \"type\": \"string\", \"control_type\": \"text\", \"optional\": false}, {\"name\": \"job_id\", \"label\": \"Job id\", \"type\": \"string\", \"control_type\": \"text\", \"optional\": true}]",
+   "url": "/recap-pdf"
+  },
+  "request_name": "Render recap PDF",
+  "response": {
+   "output_type": "json",
+   "response_schema": "[{\"name\": \"status\", \"label\": \"Status\", \"type\": \"string\", \"control_type\": \"text\", \"optional\": true}, {\"name\": \"recap_id\", \"label\": \"Recap id\", \"type\": \"string\", \"control_type\": \"text\", \"optional\": true}, {\"name\": \"pdf_url\", \"label\": \"Pdf url\", \"type\": \"string\", \"control_type\": \"text\", \"optional\": true}, {\"name\": \"html_url\", \"label\": \"Html url\", \"type\": \"string\", \"control_type\": \"text\", \"optional\": true}, {\"name\": \"pages\", \"label\": \"Pages\", \"type\": \"integer\", \"control_type\": \"integer\", \"optional\": true}, {\"name\": \"error\", \"label\": \"Error\", \"type\": \"string\", \"control_type\": \"text\", \"optional\": true}]"
+  }
+ },
+ "keyword": "action",
+ "name": "make_request_v2",
+ "number": 15,
+ "provider": "rest",
+ "skip": false,
+ "toggleCfg": {
+  "disable_retries": true
+ },
+ "uuid": "cf-http-recap-pdf",
+ "visible_config_fields": [
+  "request_name",
+  "request",
+  "request.method",
+  "request.url",
+  "request.content_type",
+  "response",
+  "response.output_type",
+  "disable_retries",
+  "request.request_body_schema",
+  "response.response_schema",
+  "request.body",
+  "request.body.recap",
+  "request.body.job_id"
+ ]
+}

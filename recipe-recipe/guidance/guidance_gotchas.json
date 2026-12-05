@@ -1,0 +1,218 @@
+[
+ {
+  "rule_id": "H01",
+  "area": "ai",
+  "kind": "house",
+  "rule": "Anything with one right answer (IDs, amounts, thresholds, dates, routing rules, lookups, maths) is a formula or Python step, never the LLM.",
+  "why": "Gateway A/B test 4 Dec 2026: recipe split was 25% faster, 42% cheaper, replies preferred 44 to 11.",
+  "keywords": "*",
+  "source": "our build log"
+ },
+ {
+  "rule_id": "H02",
+  "area": "ai",
+  "kind": "house",
+  "rule": "Put all judgement for one job in ONE Model Gateway call that returns JSON; strip the business rules out of the prompt.",
+  "why": "Shorter prompt, fewer tokens, and the model spends its effort on the judgement (A/B test: 173 vs 372 input tokens).",
+  "keywords": "*",
+  "source": "our build log"
+ },
+ {
+  "rule_id": "H03",
+  "area": "structure",
+  "kind": "house",
+  "rule": "Comment every step with its number and role (e.g. 2 DETERMINISTIC: ..., 3 JUDGEMENT ONLY: ...).",
+  "why": "Anyone opening the recipe sees the split at a glance.",
+  "keywords": "*",
+  "source": "house style"
+ },
+ {
+  "rule_id": "H04",
+  "area": "tools",
+  "kind": "house",
+  "rule": "Build by script (recipe JSON in a builder .py), wk lint to 0 errors, wk push --dry-run to confirm only your files change, then push.",
+  "why": "Repeatable, diffable, and the dry-run proves we are not touching other assets.",
+  "keywords": "*",
+  "source": "our build log"
+ },
+ {
+  "rule_id": "H05",
+  "area": "data",
+  "kind": "house",
+  "rule": "Keep rules, reference data and prompts that change in a data table, not hardcoded in steps.",
+  "why": "A new lesson is a new row; no recipe edit or redeploy.",
+  "keywords": "rules, lookup, library, reference, list, mapping, policy",
+  "source": "a claims-library build"
+ },
+ {
+  "rule_id": "G01",
+  "area": "ai",
+  "kind": "gotcha",
+  "rule": "Model Gateway HTTP step: use the FULL URL https://ai.workato.com/v1/chat/completions, not a relative path.",
+  "why": "A relative /chat/completions drops the /v1 base path and fails.",
+  "keywords": "gateway, llm, ai, model, openai, claude, gpt, classify, summarise, summarize, draft, sentiment, triage",
+  "source": "gateway-ab-test LOG 21:07"
+ },
+ {
+  "rule_id": "G02",
+  "area": "ai",
+  "kind": "gotcha",
+  "rule": "HTTP response output_type must be json (not text); pass the body into Python with .to_json and parse there.",
+  "why": "text is not a valid enum value; the step fails.",
+  "keywords": "gateway, http, api, llm, ai, webhook",
+  "source": "gateway-ab-test LOG 21:08"
+ },
+ {
+  "rule_id": "G03",
+  "area": "ai",
+  "kind": "gotcha",
+  "rule": "Prompts embedded in a formula body must contain no apostrophes or newlines (Ruby single-quoted string).",
+  "why": "An apostrophe breaks the formula.",
+  "keywords": "gateway, llm, ai, prompt, classify, summarise, summarize, draft, sentiment",
+  "source": "gateway-ab-test prompts.py"
+ },
+ {
+  "rule_id": "G04",
+  "area": "trigger",
+  "kind": "gotcha",
+  "rule": "API Platform requests time out at 30 s and kill the job: anything slower must be async (202 + run id + result endpoint).",
+  "why": "504 Recipe timeout seen on a transcript-to-email build.",
+  "keywords": "api, endpoint, agent, mcp, bob, claude, genie, caller",
+  "source": "call-followup TODO Lessons"
+ },
+ {
+  "rule_id": "G05",
+  "area": "data",
+  "kind": "gotcha",
+  "rule": "get_records ignores the flat column filter; read the rows and filter in Python, or build the filter in the UI and export it first.",
+  "why": "It returned every row on followup_runs.",
+  "keywords": "data table, table, lookup, records, rows, library",
+  "source": "call-followup TODO Lessons"
+ },
+ {
+  "rule_id": "G06",
+  "area": "connections",
+  "kind": "gotcha",
+  "rule": "Use native connectors where they exist; the generic http provider is a custom adapter and the import fails if its connection does not resolve.",
+  "why": "Cost one failed push (todo-digest).",
+  "keywords": "*",
+  "source": "WORKATO-CLI-PLAYBOOK section 10"
+ },
+ {
+  "rule_id": "G07",
+  "area": "connections",
+  "kind": "gotcha",
+  "rule": "Reuse existing connections by name (folder + name in config); a rest connection in another project resolves on push.",
+  "why": "No duplicate connections to authorise.",
+  "keywords": "*",
+  "source": "call-followup TODO Lessons"
+ },
+ {
+  "rule_id": "G08",
+  "area": "structure",
+  "kind": "gotcha",
+  "rule": "Inside a foreach, reference items with the connector current_item path form, not provider foreach.",
+  "why": "The foreach alias form gives DP_LINE_RESOLVES lint warnings.",
+  "keywords": "loop, foreach, each, every row, list, batch, records",
+  "source": "WORKATO-CLI-PLAYBOOK section 10"
+ },
+ {
+  "rule_id": "G09",
+  "area": "structure",
+  "kind": "gotcha",
+  "rule": "Declare variables with the current declare_variable form (one step, all vars), not the old name/type/value form.",
+  "why": "Old form made update_variables silently do nothing (Animate story fix loop).",
+  "keywords": "variable, counter, loop, retry, state, round",
+  "source": "animate-story-poc TODO"
+ },
+ {
+  "rule_id": "G10",
+  "area": "ai",
+  "kind": "gotcha",
+  "rule": "AI by Workato steps may return JSON as a Ruby hash string ({\"k\"=>v}); normalise it in Python before parsing.",
+  "why": "Seen on the Animate story spec compiler.",
+  "keywords": "ai by workato, ai, llm, json, extract",
+  "source": "animate-story-poc TODO"
+ },
+ {
+  "rule_id": "G11",
+  "area": "tools",
+  "kind": "gotcha",
+  "rule": "Run wk from your wk project dir with --store-type file; never point the profile at prod.",
+  "why": "Keychain store does not exist on the VPS; wk push is destructive-capable.",
+  "keywords": "*",
+  "source": "WORKATO-CLI-PLAYBOOK"
+ },
+ {
+  "rule_id": "G12",
+  "area": "tools",
+  "kind": "gotcha",
+  "rule": "The linter does not index steps inside elsif branches; prefer nested if/else, or expect false DP_LINE_RESOLVES.",
+  "why": "63 false lint errors on handle_animation_approval_and_revise.",
+  "keywords": "if, else, elsif, branch, route, routing, condition",
+  "source": "animate-story-poc TODO"
+ },
+ {
+  "rule_id": "G13",
+  "area": "tools",
+  "kind": "gotcha",
+  "rule": "wk push pre-push lint also lints untouched recipes in the folder (e.g. AIRO-made recipes with elsif); dry-run first, then --skip-hooks only if YOUR files lint clean.",
+  "why": "Blocked the Recipe Recipe push on 5 Dec 2026.",
+  "keywords": "*",
+  "source": "recipe-recipe README"
+ },
+ {
+  "rule_id": "G14",
+  "area": "tools",
+  "kind": "gotcha",
+  "rule": "After pushing an update to a running recipe, stop and start it so the new version runs.",
+  "why": "Keeps the live version certain.",
+  "keywords": "*",
+  "source": "recipe-recipe README"
+ },
+ {
+  "rule_id": "G15",
+  "area": "connections",
+  "kind": "gotcha",
+  "rule": "A recipe holds ONE connection per connector: if it needs two rest/HTTP connections (e.g. Model Gateway + render service), put the second call in its own recipe function.",
+  "why": "LinkedIn carousel, 5 Dec 2026: gateway and render service are both rest connections.",
+  "keywords": "gateway, render, pdf, http, api, rest, llm, ai",
+  "source": "our build log"
+ },
+ {
+  "rule_id": "G16",
+  "area": "tools",
+  "kind": "gotcha",
+  "rule": "Before building on the render service (PDF, podcast, animation), check GET /health; restart with its start script if the pid is stale.",
+  "why": "It was down with a stale pid on 5 Dec 2026, so every recipe using it would have failed.",
+  "keywords": "pdf, render, carousel, podcast, animation, recap, image",
+  "source": "our build log"
+ },
+ {
+  "rule_id": "G17",
+  "area": "ai",
+  "kind": "gotcha",
+  "rule": "LLMs overshoot counts (asked 6 to 8 slides, gave 9 to 10): ask for an exact number and enforce it in Python, protecting the items that matter.",
+  "why": "LinkedIn carousel first run dropped the honest-limits slide.",
+  "keywords": "slides, carousel, list, items, draft, write, summarise, summarize",
+  "source": "our build log"
+ },
+ {
+  "rule_id": "H06",
+  "area": "structure",
+  "kind": "house",
+  "rule": "When a job needs Alfred's input between steps, build a STAGED recipe: one data-table run row holds the state; POST /start and POST /next {run_id, stage, input} each start the stage function async and return 202; POST /result returns the stage output plus what Bob must ask Alfred. Bob asks on Telegram between stages.",
+  "why": "Alfred, 5 Dec 2026: call the recipe, come back to me, go back to the recipe for the next part. Keeps each call under 30 s and keeps Alfred in Telegram (Workbot wait-for-user-action is Slack only; Wait for resume needs an SDK connector).",
+  "keywords": "approve, approval, review, ask, input, stage, staged, feedback, revise, sign off, human, then, edit",
+  "source": "our build log"
+ },
+ {
+  "rule_id": "G18",
+  "area": "structure",
+  "kind": "gotcha",
+  "rule": "Every step alias (as) must be unique in a recipe, including a second API return_response: lint passes but wk recipes start fails with 'as must be unique'.",
+  "why": "Video script next API, 5 Dec 2026.",
+  "keywords": "api, endpoint, return, branch, if, else, error",
+  "source": "our build log"
+ }
+]

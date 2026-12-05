@@ -1,0 +1,182 @@
+[
+ {
+  "ticket_id": "T01",
+  "subject": "Where is my parcel?",
+  "body": "Hi, I ordered a tent last week (ORD-482913) and tracking hasn't moved since Monday. Any idea when it will arrive? Thanks",
+  "customer": {
+   "name": "Hannah Price",
+   "tier": "free"
+  }
+ },
+ {
+  "ticket_id": "T02",
+  "subject": "Charged twice",
+  "body": "Hello, I've been charged twice for ORD-551204. Two payments of \u00a3189.99 went out on the same day. Please refund one of them.",
+  "customer": {
+   "name": "Tom Okafor",
+   "tier": "business"
+  }
+ },
+ {
+  "ticket_id": "T03",
+  "subject": "URGENT: checkout API down",
+  "body": "Our integration to your checkout API has been returning 500 errors for the last two hours. This is costing us sales every minute. We need someone on this NOW.",
+  "customer": {
+   "name": "Lena Fischer",
+   "tier": "enterprise"
+  }
+ },
+ {
+  "ticket_id": "T04",
+  "subject": "Return a jacket",
+  "body": "I'd like to return a jacket that doesn't fit. Order ORD-300118. How do I get a returns label?",
+  "customer": {
+   "name": "Raj Mehta",
+   "tier": "free"
+  }
+ },
+ {
+  "ticket_id": "T05",
+  "subject": "Refund still not received",
+  "body": "I returned three sleeping bags on ORD-772010 three weeks ago and I'm still waiting for my \u00a3640 refund. I've emailed twice already with no reply. Very disappointed.",
+  "customer": {
+   "name": "Sofia Rossi",
+   "tier": "business"
+  }
+ },
+ {
+  "ticket_id": "T06",
+  "subject": "Totally unacceptable",
+  "body": "This is the third time this quarter a bulk delivery has arrived damaged. ORD-918822 had 40 broken lantern units. I want a call from a manager today and a full credit of \u00a32,350.",
+  "customer": {
+   "name": "Ben Walsh",
+   "tier": "enterprise"
+  }
+ },
+ {
+  "ticket_id": "T07",
+  "subject": "Can't log in",
+  "body": "I reset my password but the login page keeps saying my details are wrong. Can you help?",
+  "customer": {
+   "name": "Hannah Price",
+   "tier": "free"
+  }
+ },
+ {
+  "ticket_id": "T08",
+  "subject": "Update billing address",
+  "body": "Please update the billing address on our account to 14 Mill Lane, Leeds LS2 7HQ. No rush.",
+  "customer": {
+   "name": "Tom Okafor",
+   "tier": "business"
+  }
+ },
+ {
+  "ticket_id": "T09",
+  "subject": "Invoice query ORD-640027",
+  "body": "Could you send a VAT invoice for ORD-640027? Our finance team needs it for month end.",
+  "customer": {
+   "name": "Lena Fischer",
+   "tier": "enterprise"
+  }
+ },
+ {
+  "ticket_id": "T10",
+  "subject": "Wrong item",
+  "body": "I ordered a green rucksack (order ORD 204455) but got a blue one. Can you swap it?",
+  "customer": {
+   "name": "Raj Mehta",
+   "tier": "free"
+  }
+ },
+ {
+  "ticket_id": "T11",
+  "subject": "Missing parcel ORD-118274",
+  "body": "The tracking for ORD-118274 says delivered but nothing arrived. Neighbours haven't got it either. Second time this has happened.",
+  "customer": {
+   "name": "Sofia Rossi",
+   "tier": "business"
+  }
+ },
+ {
+  "ticket_id": "T12",
+  "subject": "App crashes on sync",
+  "body": "Since your update yesterday the stock sync app crashes every time our warehouse team opens it. Can someone look at this today please?",
+  "customer": {
+   "name": "Ben Walsh",
+   "tier": "enterprise"
+  }
+ },
+ {
+  "ticket_id": "T13",
+  "subject": "Discount code not working",
+  "body": "The code WINTER10 isn't being accepted at checkout. Is it still valid?",
+  "customer": {
+   "name": "Hannah Price",
+   "tier": "free"
+  }
+ },
+ {
+  "ticket_id": "T14",
+  "subject": "Partial refund",
+  "body": "We returned 2 of the 5 chairs on ORD-660391. You refunded \u00a345 but it should be \u00a390. Can you correct it?",
+  "customer": {
+   "name": "Tom Okafor",
+   "tier": "business"
+  }
+ },
+ {
+  "ticket_id": "T15",
+  "subject": "Furious about delays",
+  "body": "ORD-701555 and ORD-701556 are both two weeks late with no updates. Your service has been appalling and we are reviewing our contract.",
+  "customer": {
+   "name": "Lena Fischer",
+   "tier": "enterprise"
+  }
+ },
+ {
+  "ticket_id": "T16",
+  "subject": "Close my account",
+  "body": "Please close my account and delete my details. Thanks.",
+  "customer": {
+   "name": "Raj Mehta",
+   "tier": "free"
+  }
+ },
+ {
+  "ticket_id": "T17",
+  "subject": "Damaged on arrival",
+  "body": "The camping stove on ORD-845002 arrived with a cracked burner. I'd like a replacement or a refund of \u00a374.50.",
+  "customer": {
+   "name": "Sofia Rossi",
+   "tier": "business"
+  }
+ },
+ {
+  "ticket_id": "T18",
+  "subject": "Export to CSV fails",
+  "body": "Exporting our order history to CSV gives an empty file. Not urgent but we need it by Friday.",
+  "customer": {
+   "name": "Ben Walsh",
+   "tier": "enterprise"
+  }
+ },
+ {
+  "ticket_id": "T19",
+  "subject": "Refund amount",
+  "body": "I was told I'd get $120 back for ORD-390071 but I can't see anything yet. When will it come through?",
+  "customer": {
+   "name": "Hannah Price",
+   "tier": "free"
+  }
+ },
+ {
+  "ticket_id": "T20",
+  "subject": "Seriously?!",
+  "body": "I've been on hold for 45 minutes about ORD-512990. The order shows cancelled but you've taken \u00a31,180.00 from our account. Sort this out immediately.",
+  "customer": {
+   "name": "Tom Okafor",
+   "tier": "business"
+  }
+ }
+]

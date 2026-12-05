@@ -1,0 +1,353 @@
+[
+ {
+  "rule_id": "WT1",
+  "area": "trigger",
+  "kind": "best_practice",
+  "rule": "Prefer a real-time (webhook) trigger when the app offers one; else polling; use Scheduler only for time-based work.",
+  "why": "Webhooks fire only on events; polling burns cycles; scheduled triggers can re-return already-seen events.",
+  "keywords": "trigger, polling, webhook, real-time, schedule",
+  "source": "https://docs.workato.com/en/recipes/triggers.md https://docs.workato.com/en/recipes/polling-intervals.html"
+ },
+ {
+  "rule_id": "WT2",
+  "area": "trigger",
+  "kind": "best_practice",
+  "rule": "Set the poll interval to the slowest the business tolerates, not the default 5 min.",
+  "why": "Fewer jobs and tasks.",
+  "keywords": "polling, cost, every 5 minutes, poll, every minute, every 5 minutes, every hour",
+  "source": "https://docs.workato.com/en/recipes/optimizing-task-usage.html https://docs.workato.com/en/recipes/polling-intervals.html"
+ },
+ {
+  "rule_id": "WT3",
+  "area": "trigger",
+  "kind": "best_practice",
+  "rule": "For high volume with little per-record logic, use a batch trigger paired with batch/bulk actions.",
+  "why": "1 task per batch action instead of per record.",
+  "keywords": "bulk, batch, sync, etl, thousands, all records, nightly, export, backfill",
+  "source": "https://docs.workato.com/en/recipes/tasks.md https://docs.workato.com/en/recipes/optimizing-task-usage.html https://docs.workato.com/en/features/batch-processing"
+ },
+ {
+  "rule_id": "WT4",
+  "area": "trigger",
+  "kind": "best_practice",
+  "rule": "Filter at the source (trigger input filters, SOQL/JQL WHERE) rather than in trigger conditions on batch triggers.",
+  "why": "Batch trigger conditions only test the first record of each batch.",
+  "keywords": "batch, trigger condition, filter",
+  "source": "https://docs.workato.com/en/recipes/triggers.md"
+ },
+ {
+  "rule_id": "WT5",
+  "area": "trigger",
+  "kind": "best_practice",
+  "rule": "Use trigger conditions on single-record triggers to drop irrelevant events.",
+  "why": "Filtered events create no job, so no tasks.",
+  "keywords": "trigger condition, noise, updated-record trigger",
+  "source": "https://docs.workato.com/en/recipes/triggers.md"
+ },
+ {
+  "rule_id": "WT6",
+  "area": "trigger",
+  "kind": "best_practice",
+  "rule": "Decide the \"pick up events from\" date before first test or start.",
+  "why": "It can be set once only.",
+  "keywords": "polling, backfill, first run, since",
+  "source": "https://docs.workato.com/en/recipes/triggers.md"
+ },
+ {
+  "rule_id": "WT7",
+  "area": "trigger",
+  "kind": "best_practice",
+  "rule": "Exclude events made by the integration user (dedicated account + trigger filter).",
+  "why": "Prevents the recipe re-triggering itself in an infinite loop. [doc (2021)]",
+  "keywords": "updated-record trigger, bidirectional sync, write-back",
+  "source": "https://www.workato.com/product-hub/best-practices-for-recipe-design/"
+ },
+ {
+  "rule_id": "WT8",
+  "area": "trigger",
+  "kind": "best_practice",
+  "rule": "Use an API Platform endpoint only for sub-30-second synchronous work; push longer work to an async recipe function.",
+  "why": "API job timeout 30 s default, 240 s max; Test request fixed at 30 s.",
+  "keywords": "api, endpoint, synchronous, request/response",
+  "source": "https://docs.workato.com/en/api-mgmt/limits"
+ },
+ {
+  "rule_id": "WE1",
+  "area": "efficiency",
+  "kind": "best_practice",
+  "rule": "Count tasks before building: each action = 1, each action in a loop = 1 per iteration; IF, loops, Stop job, Handle errors and the trigger are free.",
+  "why": "Makes cost a design input, not a surprise.",
+  "keywords": "*",
+  "source": "https://docs.workato.com/en/recipes/tasks.md"
+ },
+ {
+  "rule_id": "WE2",
+  "area": "efficiency",
+  "kind": "best_practice",
+  "rule": "Never put a per-record action inside a foreach when a batch/bulk or list-input action exists.",
+  "why": "Loop iterations multiply tasks.",
+  "keywords": "foreach, repeat, list, loop, each, every row, for every",
+  "source": "https://docs.workato.com/en/recipes/tasks.md https://docs.workato.com/en/features/batch-processing"
+ },
+ {
+  "rule_id": "WE3",
+  "area": "efficiency",
+  "kind": "best_practice",
+  "rule": "Do transformations in formulas (formula mode, allowlisted methods) inside the field that needs them, not in separate steps.",
+  "why": "Formulas are not action steps. [doc + [inference]]",
+  "keywords": "transform, format, concat, date, string",
+  "source": "https://docs.workato.com/en/recipes/tasks.md https://docs.workato.com/en/formulas/formula-mode"
+ },
+ {
+  "rule_id": "WE4",
+  "area": "efficiency",
+  "kind": "best_practice",
+  "rule": "Use the `lookup()` formula for static cross-references instead of a Lookup entry action.",
+  "why": "Inline lookup, no extra step. [doc + [inference on 0 tasks]]",
+  "keywords": "mapping, code translation, cross-reference",
+  "source": "https://docs.workato.com/en/features/lookup-tables.html"
+ },
+ {
+  "rule_id": "WE5",
+  "area": "efficiency",
+  "kind": "best_practice",
+  "rule": "Declare all variables in one Create variables step.",
+  "why": "Workato names this as a task saver.",
+  "keywords": "variables, lists, counters",
+  "source": "https://docs.workato.com/en/recipes/optimizing-task-usage.html"
+ },
+ {
+  "rule_id": "WE6",
+  "area": "efficiency",
+  "kind": "best_practice",
+  "rule": "Use streaming actions for large file transfer.",
+  "why": "Avoids splitting into many jobs.",
+  "keywords": "file, csv, sftp, s3, large payload",
+  "source": "https://docs.workato.com/en/recipes/optimizing-task-usage.html"
+ },
+ {
+  "rule_id": "WE7",
+  "area": "efficiency",
+  "kind": "best_practice",
+  "rule": "Call a recipe function only when reuse is real; inline single-use logic.",
+  "why": "Each call costs 1 task plus the function's own steps.",
+  "keywords": "recipe function, modular, reuse",
+  "source": "https://docs.workato.com/en/recipes/tasks.md"
+ },
+ {
+  "rule_id": "WE8",
+  "area": "efficiency",
+  "kind": "best_practice",
+  "rule": "Use upsert (or search-then-update) rather than create, and skip writes when nothing changed.",
+  "why": "Idempotence: no duplicates, no wasted writes on re-runs. [doc (2021)]",
+  "keywords": "create, sync, retries, re-run, create, insert, add, sync, upsert",
+  "source": "https://www.workato.com/product-hub/best-practices-for-recipe-design/"
+ },
+ {
+  "rule_id": "WE9",
+  "area": "efficiency",
+  "kind": "best_practice",
+  "rule": "Minimise calls per app to stay under its rate limits.",
+  "why": "Workato's first remedy for rate-limit errors is fewer actions.",
+  "keywords": "rate limit, 429, api quota",
+  "source": "https://docs.workato.com/en/recipes/rate-limiting"
+ },
+ {
+  "rule_id": "WD1",
+  "area": "data",
+  "kind": "best_practice",
+  "rule": "Use lookup tables for small static reference data (≤100,000 rows, ≤10 columns, ≤10 KB cell); use data tables for larger or relational state (≤1,000,000 rows).",
+  "why": "Hard limits; lookup tables are not a database.",
+  "keywords": "config, mapping, cache, state, storage",
+  "source": "https://docs.workato.com/en/features/lookup-tables.html https://docs.workato.com/en/data-tables/data-table-limits"
+ },
+ {
+  "rule_id": "WD2",
+  "area": "data",
+  "kind": "best_practice",
+  "rule": "Keep any SQL/DB read under 50,000 rows per action and paginate otherwise.",
+  "why": "Database connectors return max 50,000 rows, 500 s timeout.",
+  "keywords": "sql, database, snowflake, query",
+  "source": "https://docs.workato.com/en/connectors/limits.html"
+ },
+ {
+  "rule_id": "WD3",
+  "area": "data",
+  "kind": "best_practice",
+  "rule": "Prefer formulas over code steps; use Python only when formulas cannot express the logic, and keep it under 90 s and 256 MB (Ruby/JS 30 s).",
+  "why": "Code steps are action steps and have tight limits.",
+  "keywords": "python, ruby, javascript, code, complex transform",
+  "source": "https://docs.workato.com/en/recipes/tasks.md https://docs.workato.com/en/connectors/limits.html"
+ },
+ {
+  "rule_id": "WD4",
+  "area": "data",
+  "kind": "best_practice",
+  "rule": "Keep API endpoint payloads ≤5 MB and trigger payloads ≤50 MB; chunk otherwise.",
+  "why": "Platform limits.",
+  "keywords": "api, webhook, payload, attachment",
+  "source": "https://docs.workato.com/en/limits.md https://docs.workato.com/en/api-mgmt/limits"
+ },
+ {
+  "rule_id": "WD5",
+  "area": "data",
+  "kind": "best_practice",
+  "rule": "Set concurrency to 1 when order matters; raise it only for high volume, and avoid long actions if strict order is required.",
+  "why": "Default 1; long actions unblock the next job even at 1.",
+  "keywords": "ordering, sequential, throughput, concurrency",
+  "source": "https://docs.workato.com/en/recipes/settings.md"
+ },
+ {
+  "rule_id": "WA1",
+  "area": "ai",
+  "kind": "best_practice",
+  "rule": "Use an LLM step only when deterministic logic (formulas, IF, lookup) cannot do the job.",
+  "why": "AI by Workato steps cost more than 1 task each.",
+  "keywords": "*",
+  "source": "https://docs.workato.com/en/recipes/tasks.md"
+ },
+ {
+  "rule_id": "WA2",
+  "area": "ai",
+  "kind": "best_practice",
+  "rule": "Make one AI call per job (or per batch), not one per loop iteration.",
+  "why": "Rate limit 60/min (10 embedded, 5 self-service) and multi-task cost per call.",
+  "keywords": "ai in foreach, bulk classification, classify, categorise, categorize, each, every row, batch",
+  "source": "https://docs.workato.com/en/limits.md https://docs.workato.com/en/recipes/tasks.md"
+ },
+ {
+  "rule_id": "WA3",
+  "area": "ai",
+  "kind": "best_practice",
+  "rule": "Prefer the pre-configured AI by Workato actions (categorise, parse, summarise, etc.) over custom prompts where they fit.",
+  "why": "No prompt to build or maintain.",
+  "keywords": "ai by workato, extraction, routing, ai, summarise, summarize, translate, classify, categorise, parse",
+  "source": "https://docs.workato.com/en/connectors/ai-by-workato.md"
+ },
+ {
+  "rule_id": "WA4",
+  "area": "ai",
+  "kind": "best_practice",
+  "rule": "Pre-trim the text sent to the model (only needed fields), and respect 10,000 tokens per request on self-service.",
+  "why": "Token cap and spend. [doc + [inference on spend]]",
+  "keywords": "ai, long text, email body, documents, ticket, email, document, transcript, body",
+  "source": "https://docs.workato.com/en/limits.md"
+ },
+ {
+  "rule_id": "WA5",
+  "area": "ai",
+  "kind": "best_practice",
+  "rule": "Route external LLM calls via Model Gateway where the workspace has it, with a per-key token/rate policy.",
+  "why": "Central cost caps and logging; limited availability. [doc (limited availability)]",
+  "keywords": "openai, anthropic, bedrock, llm cost control",
+  "source": "https://docs.workato.com/en/ai-gateway"
+ },
+ {
+  "rule_id": "WA6",
+  "area": "ai",
+  "kind": "best_practice",
+  "rule": "For genie skills: one skill per user intent, business identifiers in, lean filtered output, structured errors out.",
+  "why": "Most skill failures are design failures, not LLM failures.",
+  "keywords": "genie, agent studio, skill, mcp",
+  "source": "https://docs.workato.com/en/agentic/skills/skill-design-best-practices"
+ },
+ {
+  "rule_id": "WR1",
+  "area": "errors",
+  "kind": "best_practice",
+  "rule": "Wrap external calls in Handle errors (Monitor / On error); retries ≤3, interval 1 to 10 s, only for transient errors.",
+  "why": "Doc ceiling; retried success costs 1 task.",
+  "keywords": "*",
+  "source": "https://docs.workato.com/en/recipes/best-practices-error-handling.md https://docs.workato.com/en/recipes/tasks.md"
+ },
+ {
+  "rule_id": "WR2",
+  "area": "errors",
+  "kind": "best_practice",
+  "rule": "In On error, log and notify with Recipe URL, Job URL and error datapills, then Stop job with error (do not swallow).",
+  "why": "Failure stays visible and re-runnable.",
+  "keywords": "*",
+  "source": "https://docs.workato.com/en/recipes/best-practices-error-handling.md"
+ },
+ {
+  "rule_id": "WR3",
+  "area": "errors",
+  "kind": "best_practice",
+  "rule": "Make every return path (success and catch) populate all required response fields; mark fields a block does not populate `optional: true`.",
+  "why": "Linter `ALL_PATHS_RETURN`/`CATCH_RETURNS_ALL_FIELDS`; skills template fix. [doc (Labs)]",
+  "keywords": "*",
+  "source": "https://workato-devs.github.io/labs/ https://www.workato.com/the-connector/workato-labs-release-roundup-wk-1-1-0/"
+ },
+ {
+  "rule_id": "WR4",
+  "area": "errors",
+  "kind": "best_practice",
+  "rule": "Centralise repeated error handling in one recipe function.",
+  "why": "Consistency across recipes. [doc (2021)]",
+  "keywords": "many recipes, shared alerting",
+  "source": "https://www.workato.com/product-hub/best-practices-for-recipe-design/"
+ },
+ {
+  "rule_id": "WS1",
+  "area": "structure",
+  "kind": "best_practice",
+  "rule": "Name recipes `PROJECT_CODE ASSET_CODE \\| SEQ Name` (REC, GF, LF, API); connections `APP (USERNAME)` with no dev/prod label; no quotes or emojis.",
+  "why": "Searchable, deployable across environments.",
+  "keywords": "new recipe, new connection, naming",
+  "source": "https://docs.workato.com/en/recipes/naming-conventions.html"
+ },
+ {
+  "rule_id": "WS2",
+  "area": "structure",
+  "kind": "best_practice",
+  "rule": "Build new reusable logic as recipe functions, never callable recipes.",
+  "why": "Callable recipes cannot be created since Dec 2021.",
+  "keywords": "reuse, function, callable",
+  "source": "https://docs.workato.com/en/features/callable-recipes/recipe-functions-faq.html"
+ },
+ {
+  "rule_id": "WS3",
+  "area": "tools",
+  "kind": "best_practice",
+  "rule": "Run `wk lint --skills-path <skills> --profile strict` and `wk push --dry-run` before every push; check `wk version` and parse JSON by field names.",
+  "why": "Deterministic checks agents cannot self-do; wk 1.1.0 changed JSON fields. [doc (Labs, experimental)]",
+  "keywords": "*",
+  "source": "https://workato-devs.github.io/labs/ https://www.workato.com/the-connector/workato-labs-release-roundup-wk-1-1-0/"
+ },
+ {
+  "rule_id": "WS4",
+  "area": "structure",
+  "kind": "best_practice",
+  "rule": "Keep recipes small (well under the 1,000-step cap) and split by function.",
+  "why": "Readability and limit headroom. [doc + [inference]]",
+  "keywords": "*",
+  "source": "https://docs.workato.com/en/limits.md"
+ },
+ {
+  "rule_id": "WC1",
+  "area": "security",
+  "kind": "best_practice",
+  "rule": "Never hardcode tokens or personal data in steps; use connections or a secrets manager, not environment/project properties.",
+  "why": "Workato no longer recommends properties for secrets.",
+  "keywords": "*",
+  "source": "https://docs.workato.com/en/recipes/recipe-security"
+ },
+ {
+  "rule_id": "WC2",
+  "area": "security",
+  "kind": "best_practice",
+  "rule": "Put non-secret config (IDs, thresholds, channel IDs) in environment or project properties (value ≤1,024 chars); use lookup tables if values must change mid-run.",
+  "why": "Values are frozen at job start.",
+  "keywords": "*",
+  "source": "https://docs.workato.com/en/features/account-properties.md"
+ },
+ {
+  "rule_id": "WC3",
+  "area": "security",
+  "kind": "best_practice",
+  "rule": "Turn on data masking for steps handling sensitive data.",
+  "why": "Inputs/outputs not stored in job history or audit stream.",
+  "keywords": "pii, hr, finance, health, credentials",
+  "source": "https://docs.workato.com/en/features/data-masking"
+ }
+]
