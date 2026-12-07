@@ -55,6 +55,11 @@ def main(input):
         fixes = [f for f in (ai.get("fixes") or []) if isinstance(f, dict) and f.get("from") and f.get("from") != f.get("to")]
         qs = [q for q in (ai.get("questions") or []) if isinstance(q, dict) and q.get("text")]
         corrected = str(ai.get("corrected_transcript") or "")
+        # deterministic house-style fixes the model can miss (7 Dec test 4 skipped these)
+        have = {f["from"] for f in fixes}
+        for w, right in (("percent", "per cent"), ("Percent", "Per cent")):
+            if re.search(r"\b" + w + r"\b", src) and w not in have:
+                fixes.append({"from": w, "to": right, "why": "British spelling (house rule)"})
         missing = [f["from"] for f in fixes if f["from"] not in src]
         if missing:
             checks.append("Fixes whose 'from' text isn't in the transcript (dropped): " + "; ".join(missing[:5]))
