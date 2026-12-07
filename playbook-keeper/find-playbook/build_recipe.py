@@ -6,19 +6,19 @@
   4 Python (deterministic): resolve to registry row, steps_json for the Build Ledger
   5 IF found: Google Drive export the doc as text/plain
   6 return {status, found, name, gdoc_id, text, matched_by, steps_json}
-Catch: return 500 with every field populated. Writes into ~/workato/wk-dev/Alf Builds/. Then wk lint, push --dry-run, push."""
+Catch: return 500 with every field populated. Writes into your wk project folder. Then wk lint, push --dry-run, push."""
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.expanduser("~/workato/call-followup"))
 import prompts
 import build_recipes as BR
-DEV = os.path.expanduser("~/workato/wk-dev")
-OUT = os.path.join(DEV, "Alf Builds")
+DEV = os.environ.get("WK_PROJECT_DIR", os.path.expanduser("~/wk-project"))   # your linked wk project
+OUT = os.path.join(DEV, os.environ.get("WK_FOLDER", "Builds"))   # the Workato project folder
 T = "receive_request"
 NAME = "Playbook Keeper | Find playbook"
 FILE = "playbook_keeper_find_playbook.recipe.json"
 TABLE = {"zip_name": "playbooks.workato_db_table.json", "name": "playbooks", "folder": ""}
-GW_CONN = {"folder": "AGW", "name": "Workato AI Gateway", "zip_name": "AGW/workato_ai_gateway.connection.json"}
+GW_CONN = {"folder": "Gateway", "name": "Workato AI Gateway", "zip_name": "Gateway/workato_ai_gateway.connection.json"}   # your Model Gateway rest connection
 REQ = [BR.f("text", "Text", optional=False, hint="What Alf or Bob is about to work on")]
 RESP = ["status", "found", "name", "gdoc_id", "text", "matched_by", "steps_json", "error"]
 
@@ -64,7 +64,7 @@ def py_step(alias, comment, code_file, inputs, outs):
 
 
 def gateway_step():
-    ref = json.load(open(os.path.join(DEV, "AGW", "ticket_triage_ab_test.recipe.json")))["code"]["block"][0]
+    ref = json.load(open(os.path.join(DEV, "Gateway", "gateway_step_template.recipe.json")   # any recipe with a working Model Gateway HTTP step))["code"]["block"][0]
     s = json.loads(json.dumps(ref))
     user = "{'text' => " + rq("text") + ", 'playbooks' => " + mt("catalogue_json") + "}.to_json"
     body = ("={'model' => '" + prompts.ROUTE + "', 'max_tokens' => " + str(prompts.PARAMS["max_tokens"]) +

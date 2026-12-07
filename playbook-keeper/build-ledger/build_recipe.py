@@ -5,13 +5,13 @@
     2 data table build_ledger: add ONE row
     3 return {status, est_tokens_avoided}
   Build Ledger API: POST /log -> starts Log run async, returns 202 (for Bob and non-Workato callers).
-Writes into ~/workato/wk-dev/Alf Builds/. Then wk lint, push --dry-run, push."""
+Writes into your wk project folder. Then wk lint, push --dry-run, push."""
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.expanduser("~/workato/call-followup"))
 import build_recipes as BR
-DEV = os.path.expanduser("~/workato/wk-dev")
-OUT = os.path.join(DEV, "Alf Builds")
+DEV = os.environ.get("WK_PROJECT_DIR", os.path.expanduser("~/wk-project"))   # your linked wk project
+OUT = os.path.join(DEV, os.environ.get("WK_FOLDER", "Builds"))   # the Workato project folder
 T = "trigger"
 NAME = "Build Ledger | Log run"
 FILE = "build_ledger_log_run.recipe.json"
