@@ -20,7 +20,7 @@ Playbook Keeper, Find playbook. POST /find {text} returns the playbook doc that 
 **Starts as:** API endpoint `POST /playbook-keeper-v1/find`
 **Input:** text  
 **Output:** status, found, name, gdoc_id, text, matched_by, steps_json, error, status, found, name, gdoc_id, text, matched_by, steps_json, error  
-**Connections:** API Platform, Data tables, HTTP (Workato AI Gateway), Python, Recipe functions, google_drive
+**Connections:** API Platform, Data tables, HTTP (Workato AI Gateway), Python, Recipe functions, google_drive (My Google Drive account)
 
 | # | Tag | Step | What it does |
 |---|---|---|---|
