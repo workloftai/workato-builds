@@ -16,6 +16,9 @@ SCRIPT_RULES = (
     "Dashboards show tokens, not money; money only appears in the story device (an invoice, a Slack message). "
     "Target length: target_seconds of speech at about 150 words a minute. "
     "Borrow phrasing and order from the plaud excerpts (Alfred lines are his own demos). "
+    "IMPACT (hard rule): include one short beat on what this means to an enterprise, money saved and risk mitigated, WITH numbers. "
+    "Use only numbers from the context field impact (sourced studies) or clearly illustrative sums built from them (say 'roughly' and keep the sum simple). "
+    "SIGN-OFF (hard rule): the very last line of the script ends with exactly: If you liked this one, give it a like, and I'll see you on the next one. It is spoken over the final scene; never plan a separate end-card slide for it. "
 )
 SCRIPT_JSON = (
     "Return ONLY a JSON object, no code fences: {\"title\": \"\", \"beats\": [{\"start\": \"m:ss\", \"end\": \"m:ss\", "
@@ -29,6 +32,20 @@ POST_SYS = (
     "shows and why it matters, ends with one question; at most 3 hashtags at the end; no link promises, never say link in comments). "
     "Use ONLY numbers that appear in the transcript. Return ONLY a JSON object, no code fences: "
     "{\"title\": \"\", \"hook\": \"\", \"post\": \"\"}"
+)
+GLOSSARY = ["AIRO (never Aero, Arrow, Airo)", "Workato", "Genie", "Agent Studio", "Model Gateway", "MCP", "MCP Gateway",
+            "Control Plane", "Kestrel", "Data masked", "Recipe", "OPA"]
+PROOF_SYS = (
+    "You proof-read the transcript of a spoken Workato demo video by Alfred Churchill before it becomes captions. British English. "
+    "NEVER change meaning and NEVER reword speech: the words must still match what was said. You may only fix: product and brand names "
+    "(use the glossary), spelling, British spelling (per cent, -ise, colour), number style (words for spoken numbers under one hundred in "
+    "prose, consistent throughout; keep clock times like 8:58 as spoken), hyphenation (e.g. real-looking), punctuation and sentence breaks. "
+    "Each fix is the SHORTEST exact phrase (one to eight words) that contains the error, never a whole sentence, and keeps sentence-start capitals (Twenty-two, not twenty-two). Never list a fix that changes nothing. "
+    "Use the approved script to see which words were intended. Wherever the transcript differs from the approved script in meaning (e.g. 'text free' vs 'free text', a missing word, a wrong number), that is a slip: ask, don't fix. "
+    "If the speaker said a wrong or unclear word (a slip), do NOT fix it: put it "
+    "in questions with a suggestion. Return ONLY a JSON object, no code fences: {\"fixes\": [{\"from\": \"exact text in the transcript\", "
+    "\"to\": \"corrected text\", \"why\": \"short reason\"}], \"questions\": [{\"text\": \"exact text\", \"suggestion\": \"\", "
+    "\"why\": \"\"}], \"corrected_transcript\": \"full transcript with the fixes applied\"}"
 )
 ROUTE, MAX_TOKENS, EFFORT = "demo-by-team", 12000, "medium"   # async stages: quality over speed
 
@@ -53,7 +70,15 @@ def main(input):
         ctx = {}
     ctx.setdefault("target_seconds", 210)
     text = str(input.get("input_text") or "")[:14000]
-    if stage == "post":
+    if stage == "proof":
+        system = PROOF_SYS
+        try:
+            approved = json.loads(row.get("script_json") or "{}")
+            approved = " ".join(str(b.get("line", "")) for b in approved.get("beats", []))
+        except Exception:
+            approved = ""
+        user = {"topic": ctx.get("topic", ""), "glossary": GLOSSARY, "approved_script": approved[:6000], "transcript": text}
+    elif stage == "post":
         system = POST_SYS
         user = {"topic": ctx.get("topic", ""), "transcript": text}
     elif stage == "revise":
@@ -68,8 +93,9 @@ def main(input):
                   SCRIPT_RULES + SCRIPT_JSON)
         user = {"topic": ctx.get("topic", ""), "scope": ctx.get("scope", ""), "ui_labels": ctx.get("ui_labels", []),
                 "story": ctx.get("story", ""), "stills": ctx.get("stills", []), "target_seconds": ctx["target_seconds"], "plaud": text}
-    body = {"model": ROUTE, "max_tokens": MAX_TOKENS, "reasoning_effort": EFFORT,
+    # proof: low effort (7 Dec). At medium the route's primary model passes 60 s and falls back to Haiku, which rejects reasoning_effort.
+    body = {"model": ROUTE, "max_tokens": MAX_TOKENS, "reasoning_effort": "low" if stage == "proof" else EFFORT,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": json.dumps(user, ensure_ascii=False)}]}
     return {"request_json": json.dumps(body, ensure_ascii=False), "stage": stage, "context_json": json.dumps(ctx, ensure_ascii=False),
-            "prev_versions_json": row.get("versions_json") or "[]", "transcript": text if stage == "post" else "",
+            "prev_versions_json": row.get("versions_json") or "[]", "transcript": text if stage in ("post", "proof") else "",
             "topic": str(ctx.get("topic", ""))}

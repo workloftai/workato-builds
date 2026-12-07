@@ -27,7 +27,7 @@ STAGE, STAGE_FILE = "Video script stage", "video_script_stage.recipe.json"
 API_FILE, NEXT_FILE, RESULT_FILE = "video_script_api.recipe.json", "video_script_next_api.recipe.json", "video_script_result_api.recipe.json"
 GROUP_FILE = "video_script_api.api_group.json"
 JOB_ID = "#{_dp('{\"pill_type\":\"job_context\",\"path\":[\"job_id\"]}')}"
-PARAMS = [f("run_id", "Run ID", optional=False), f("stage", "Stage", optional=False, hint="script | revise | post"),
+PARAMS = [f("run_id", "Run ID", optional=False), f("stage", "Stage", optional=False, hint="script | revise | post | proof"),
           f("input_text", "Input text", hint="script: Plaud excerpts; revise: Alfred's notes; post: final-cut transcript"),
           f("context_json", "Context JSON", hint="script stage only: {topic, scope, story, ui_labels[], stills[], target_seconds}"),
           f("run_record_id", "Run record ID", optional=False)]
@@ -156,8 +156,9 @@ def stage_recipe():
     save_post = update_run(0, "save_post", rid, dict(save_vals, post_text=ck("post_text")), "6 Save the post copy on the run row")
     branch = {"number": 0, "keyword": "if", "as": "if_post_stage", "uuid": "vs-if-post-stage", "skip": False,
               "comment": "6 Save: the post stage writes post_text only; script stages write the script and its version history",
-              "input": {"type": "compound", "operand": "and", "conditions": [
-                  {"operand": "equals_to", "lhs": pr("stage"), "rhs": "post", "uuid": "vs-cond-post"}]},
+              "input": {"type": "compound", "operand": "or", "conditions": [
+                  {"operand": "equals_to", "lhs": pr("stage"), "rhs": "post", "uuid": "vs-cond-post"},
+                  {"operand": "equals_to", "lhs": pr("stage"), "rhs": "proof", "uuid": "vs-cond-proof"}]},
               "extended_input_schema": [], "extended_output_schema": [], "block": [save_post]}
     branch_else = {"number": 0, "keyword": "else", "uuid": "vs-else-script", "skip": False, "input": {},
                    "extended_input_schema": [], "extended_output_schema": [], "block": [save_script]}
@@ -297,7 +298,7 @@ def api_next():
     gate["block"].append(els)
     trig["block"] = [read, pick, gate]
     return {"name": "Video script next API", "private": True, "concurrency": 5, "version": 1,
-            "description": "POST /video/next {run_id, stage: revise|post, input_text}: starts the next stage async, 202.",
+            "description": "POST /video/next {run_id, stage: revise|post|proof, input_text}: starts the next stage async, 202.",
             "code": trig,
             "config": [{"account_id": None, "keyword": "application", "provider": "workato_api_platform"},
                        {"account_id": None, "keyword": "application", "provider": "workato_recipe_function"},

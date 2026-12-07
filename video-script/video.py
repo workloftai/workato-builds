@@ -3,6 +3,7 @@
   video.py start <context.json> <plaud.txt>          -> stage script (prints run_id, script, questions)
   video.py next <run_id> revise <notes.txt|"notes">  -> stage revise
   video.py next <run_id> post <transcript.txt>       -> stage post
+  video.py next <run_id> proof <transcript.txt>      -> stage proof (spelling/grammar fixes + questions for Alfred)
   video.py result <run_id>
 Runs saved to runs/<run_id>.json."""
 import json, os, subprocess, sys, time
@@ -34,7 +35,7 @@ def wait(rid, t0):
     os.makedirs(os.path.join(HERE, "runs"), exist_ok=True)
     json.dump(res, open(os.path.join(HERE, "runs", f"{rid}.json"), "w"), indent=1, ensure_ascii=False)
     print(f"run_id {rid}  status {res.get('status')}  stage {res.get('stage')}  versions {res.get('versions_json')}  ({time.time() - t0:.0f}s)\n")
-    print(res.get("post_text") if res.get("stage") == "post" else res.get("script_md"))
+    print(res.get("post_text") if res.get("stage") in ("post", "proof") else res.get("script_md"))
     print("\nCHECKS:\n" + (res.get("checks") or "") + ("\nERROR: " + res["error"] if res.get("error") else ""))
     print("\nASK ALFRED:\n" + (res.get("questions") or ""))
 

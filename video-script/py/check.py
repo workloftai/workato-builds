@@ -50,9 +50,43 @@ def main(input):
     stage = input.get("stage") or "script"
     ctx = json.loads(input.get("context_json") or "{}")
     checks = []
+    if stage == "proof":
+        src = str(input.get("transcript") or "")
+        fixes = [f for f in (ai.get("fixes") or []) if isinstance(f, dict) and f.get("from") and f.get("from") != f.get("to")]
+        qs = [q for q in (ai.get("questions") or []) if isinstance(q, dict) and q.get("text")]
+        corrected = str(ai.get("corrected_transcript") or "")
+        missing = [f["from"] for f in fixes if f["from"] not in src]
+        if missing:
+            checks.append("Fixes whose 'from' text isn't in the transcript (dropped): " + "; ".join(missing[:5]))
+            fixes = [f for f in fixes if f["from"] in src]
+        w_in, w_out = len(src.split()), len(corrected.split())
+        if w_in and abs(w_out - w_in) / w_in > 0.03:
+            checks.append(f"Corrected transcript changes the word count by more than 3% ({w_in} -> {w_out}): possible rewording, use the fix list, not the corrected text.")
+        left = sorted(set(re.findall(r"\b(Aero|Arrow|Airo)\b", corrected or src)))
+        if left:
+            checks.append("Still misspelled after proofing: " + ", ".join(left) + " (should be AIRO).")
+        L = [f"# Proof: {ctx.get('topic', 'transcript')}", "", f"**Fixes ({len(fixes)})**"]
+        L += [f"- \"{f['from']}\" -> \"{f.get('to', '')}\" ({f.get('why', '')})" for f in fixes] or ["- none"]
+        L += ["", f"**Questions for Alfred ({len(qs)})**"]
+        L += [f"- \"{q['text']}\": suggest \"{q.get('suggestion', '')}\" ({q.get('why', '')})" for q in qs] or ["- none"]
+        if checks:
+            L += ["", "**Checks (deterministic)**"] + [f"- {c}" for c in checks]
+        md = "\n".join(L)
+        if len(md) > 8900:
+            md = md[:8850] + "\n...(truncated; full output in Bob's local runs/ file)"
+        ask = [f"\"{q['text']}\" -> \"{q.get('suggestion', '')}\"? ({q.get('why', '')})" for q in qs]
+        out.update(status="needs_input", post_text=md, checks="\n".join(checks) or "All checks passed.",
+                   questions="\n".join(ask + ["Bob applies the fixes in the Descript transcript (text only). Confirm the questions above."]))
+        return out
     if stage == "post":
         title, hook, post = dashes(ai.get("title")), dashes(ai.get("hook")), dashes(ai.get("post"))
         full = hook + "\n\n" + post
+        # SPELL CHECK (Alf, 7 Dec): speech-to-text mishears product names; flag them in the transcript AND the post.
+        MISHEARD = {r"\b(Aero|Arrow|Airo|Aro)\b": "AIRO", r"\bWokato|Wakato|Okato|Bukato\b": "Workato", r"\bJeanie|Genie's\b": "Genie"}
+        for pat, right in MISHEARD.items():
+            hits = sorted(set(re.findall(pat, (input.get("transcript") or "") + " " + full)))
+            if hits:
+                checks.append(f"Spelling: '{', '.join(hits)}' should be '{right}' (fix in the Descript transcript, captions and post).")
         bad = nums(full + " " + title) - nums(input.get("transcript"))
         if bad:
             checks.append("Numbers not in the transcript (fix before posting): " + ", ".join(sorted(bad)))
@@ -71,6 +105,11 @@ def main(input):
         return out
     labels = {str(x).strip().lower() for x in ctx.get("ui_labels", []) if str(x).strip()}
     beats = [b for b in (ai.get("beats") or []) if isinstance(b, dict)]
+    SIGNOFF = "if you liked this one, give it a like, and i'll see you on the next one"
+    if beats and SIGNOFF not in re.sub(r"[\u2018\u2019]", "'", str(beats[-1].get("line", ""))).lower():
+        signoff_missing = True
+    else:
+        signoff_missing = False
     if not beats:
         out["checks"] = "FAILED: no beats in the script."
         return out
@@ -98,9 +137,19 @@ def main(input):
     est = round(words / WPM * 60)
     if abs(est - target) > target * 0.15:
         checks.append(f"Length: {words} words is about {est // 60}:{est % 60:02d} at {WPM} wpm; target {target // 60}:{target % 60:02d}.")
+    if signoff_missing:
+        checks.append("Sign-off missing: the last line must end with 'If you liked this one, give it a like, and I'll see you on the next one.' (house rule, 7 Dec).")
     fc = ai.get("fact_check") or {}
     versions = json.loads(out["versions_json"] or "[]")
     versions.append({"version": len(versions) + 1, "stage": stage, "script": ai})
+    # data-table text fields max out at 10,000 chars (7 Dec: the 3rd long revise failed). Older versions roll off to stubs;
+    # Bob's client (video.py) keeps every full version locally in runs/<run_id>.json.
+    i = 0
+    while len(json.dumps(versions, ensure_ascii=False)) > 9000 and i < len(versions) - 1:
+        versions[i] = {"version": versions[i].get("version"), "stage": versions[i].get("stage"), "trimmed": True}
+        i += 1
+    while len(json.dumps(versions, ensure_ascii=False)) > 9000 and len(versions) > 1:
+        versions.pop(0)
     L = [f"# {dashes(ai.get('title')) or ctx.get('topic', 'Script')} (v{len(versions)})", "",
          f"Scope: {ctx.get('scope', '')}", f"About {est // 60}:{est % 60:02d} spoken ({words} words)", "",
          "| Time | Still | Line |", "|---|---|---|"]

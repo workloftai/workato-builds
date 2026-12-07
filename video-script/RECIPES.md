@@ -31,7 +31,7 @@ POST /video/start {context_json, input_text, topic}: new video_runs row, stage s
 
 ## Video script next API
 
-POST /video/next {run_id, stage: revise|post, input_text}: starts the next stage async, 202.
+POST /video/next {run_id, stage: revise|post|proof, input_text}: starts the next stage async, 202.
 
 **Starts as:** API endpoint `POST /video-script-v1/video/next`
 **Input:** run_id, stage, input_text  
