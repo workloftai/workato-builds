@@ -64,7 +64,8 @@ def py_step(alias, comment, code_file, inputs, outs):
 
 
 def gateway_step():
-    ref = json.load(open(os.path.join(DEV, "Gateway", "gateway_step_template.recipe.json")   # any recipe with a working Model Gateway HTTP step))["code"]["block"][0]
+    # gateway_step_template: any recipe of yours with a working Model Gateway HTTP step
+    ref = json.load(open(os.path.join(DEV, "Gateway", "gateway_step_template.recipe.json")))["code"]["block"][0]
     s = json.loads(json.dumps(ref))
     user = "{'text' => " + rq("text") + ", 'playbooks' => " + mt("catalogue_json") + "}.to_json"
     body = ("={'model' => '" + prompts.ROUTE + "', 'max_tokens' => " + str(prompts.PARAMS["max_tokens"]) +
