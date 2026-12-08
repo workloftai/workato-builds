@@ -29,6 +29,7 @@ simple rules: measured, not universal.
 
 | Build | Pattern | What it shows |
 |---|---|---|
+| [`research-recipe/`](./research-recipe) | Planner | One question in, a two-track research plan out; the playbook doc is the rulebook, house rules enforced in Python |
 | [`video-script/`](./video-script) | Staged recipe | A recipe that stops to ask a human between stages; state in a data table row |
 | [`linkedin-carousel/`](./linkedin-carousel) | Async API | One AI call writes slides; Python enforces limits and drops any number not in the source; PDF out |
 | [`recipe-recipe/`](./recipe-recipe) | Planner | A recipe that plans recipes, from 63 guidance rows kept in a data table |
