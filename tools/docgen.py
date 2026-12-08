@@ -185,7 +185,7 @@ def page(b, x):
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{e(b["title"])}: the recipes | Workato builds</title>
   <meta name="description" content="{e(b["summary"])}">
-  <link rel="icon" type="image/png" href="/workato/assets/w-mark-128.png">
+  <link rel="icon" type="image/png" href="/assets/favicon-w.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,800;1,9..144,500&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
