@@ -12,6 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, ".."))
 import prompts
 from lib import workato_json as BR   # api_trigger, api_return, f, template
+from lib import ledger   # Build Ledger step (G25)
 DEV = os.environ.get("WK_PROJECT_DIR", os.path.expanduser("~/wk-project"))   # your linked wk project
 OUT = os.path.join(DEV, os.environ.get("WK_FOLDER", "Builds"))   # the Workato project folder
 T = "receive_request"
@@ -100,14 +101,21 @@ def recipe():
                       "reasoning_tokens", "gateway_latency_ms"])
     fin = lambda k: "#{" + dp("py_eval", "check_and_render", "output", k) + "}"
     vals = {"status": "ok", "rule_count": "#{" + sel("rule_count") + "}", **{k: fin(k) for k in RESP if k not in ("status", "rule_count")}}
-    ret = BR.api_return(5, "200", "ok", RESP, vals, "5 Return the blueprint to the caller (Bob)")
+    ret = BR.api_return(7, "200", "ok", RESP, vals, "7 Return the blueprint to the caller (Bob)")
     ret["uuid"] = "rr-api-return"
     rt = read_table(); rt["number"] = 1
-    trig["block"] = [rt, select, gateway_step(3), finish, ret]
+    lsteps = py_step(5, "ledger_steps", "5 DETERMINISTIC: list the steps, real AI tokens and chars for the Build Ledger", "ledger_steps.py",
+                     {"rows_json": "=" + dp("workato_db_table", "read_guidance", "records") + ".to_json", "job": "#{" + rq("job") + "}",
+                      "rules_json": "#{" + sel("rules_json") + "}", "signals_json": "#{" + sel("signals_json") + "}",
+                      "blueprint_json": fin("blueprint_json"), "blueprint_md": fin("blueprint_md"),
+                      "prompt_tokens": fin("prompt_tokens"), "completion_tokens": fin("completion_tokens")}, ["steps_json"])
+    lg = ledger.ledger_step("recipe-recipe", NAME, "#{" + dp("py_eval", "ledger_steps", "output", "steps_json") + "}", "rr-log-to-ledger",
+                            "6 ACTION: log this job to the Build Ledger (async, one task): WORKFLOW / AI / ACTION steps and the real AI tokens", 6)
+    trig["block"] = [rt, select, gateway_step(3), finish, lsteps, lg, ret]
     cfg = [{"account_id": None, "keyword": "application", "provider": "workato_api_platform"},
            {"keyword": "application", "name": "workato_db_table", "provider": "workato_db_table", "skip_validation": False, "account_id": None},
            {"account_id": None, "keyword": "application", "provider": "py_eval"},
-           {"account_id": GW_CONN, "keyword": "application", "provider": "rest", "skip_validation": False}]
+           {"account_id": GW_CONN, "keyword": "application", "provider": "rest", "skip_validation": False}, ledger.FN_CONFIG]
     return {"name": NAME, "description":
             "Bob runs this before building any Workato recipe. POST /plan {job, systems, volume, notes} returns a blueprint: trigger, "
             "steps tagged FORMULA or AI, error handling, config, cost, open questions. Guidance lives in data table recipe_guidance "

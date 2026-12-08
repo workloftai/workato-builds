@@ -99,6 +99,10 @@ def load_build(b):
     for f in glob.glob(os.path.join(d, "*.api_endpoint.json")):
         e = json.load(open(f))
         endpoints[e["recipe_id"]["zip_name"]] = f"{e['method']} /{groups.get(e['api_group_id']['zip_name'], '')}/{e['path']}"
+    missing = [f for f in b["recipes"] if not os.path.exists(os.path.join(d, f))]
+    for f in missing:   # e.g. wk pull renamed the file: warn and skip, don't crash the whole run
+        print(f"WARNING {b['slug']}: recipe file not found, skipped: {f}", file=sys.stderr)
+    b = dict(b, recipes=[f for f in b["recipes"] if f not in missing])
     for f in b["recipes"]:
         names[f] = json.load(open(os.path.join(d, f)))["name"]
     edges = []
@@ -157,6 +161,12 @@ def md(b, x):
     return "\n".join(L) + "\n"
 
 
+def versions_meta(b):
+    """Optional: the live recipe versions this page was generated from (name:version_no), so a drift check can spot a stale page."""
+    v = b.get("recipe_versions") or {}
+    return ("\n  <meta name=\"recipe-versions\" content=\"" + html.escape(";".join(f"{k}:{n}" for k, n in sorted(v.items()))) + "\">") if v else ""
+
+
 def page(b, x):
     e = html.escape
     tagcls = {"AI": "k-ai", "FORMULA": "k-formula", "ACTION": "k-action", "CONTROL": "k-control"}
@@ -184,7 +194,7 @@ def page(b, x):
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{e(b["title"])}: the recipes | Workato builds</title>
-  <meta name="description" content="{e(b["summary"])}">
+  <meta name="description" content="{e(b["summary"])}">{versions_meta(b)}
   <link rel="icon" type="image/png" href="/assets/favicon-w.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
