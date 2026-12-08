@@ -2,7 +2,7 @@
 """Podcast on demand (Workato, project Alf Builds), 7 Dec 2026. Planned with the Recipe Recipe (blueprint-2026-12-07.md).
 Every podcast Bob makes for Alf is now a Workato job (Gemini Notebook only, no TTS fallback).
 
-  podcast_radar_research_to_podcast (function, "Podcast on demand | Make episode"):
+  podcast_radar_research_to_podcast (function, renamed "Podcast on demand | Make episode"):
       1 ACTION   POST /podcast to the render service (no wait): Gemini Notebook starts the episode
       2-3        variables: pod_status, deadline (now + 30 min)
       4 repeat   GET /podcast/<id>?wait_s=110 (long-poll under the HTTP timeout) -> update pod_status, until done/failed/deadline
@@ -24,14 +24,14 @@ import build_recipes as BR   # api_trigger, api_return, f
 
 DEV = os.path.expanduser("~/workato/wk-dev")
 OUT = os.path.join(DEV, "Alf Builds")
-REF = json.load(open(os.path.join(DEV, "Shared", "render.recipe.json")))
+REF = json.load(open(os.path.join(DEV, "Animate story POC", "render.recipe.json")))
 f = BR.f
 RUNS_FILE = "podcast_runs.workato_db_table.json"
 RUNS_TABLE = {"zip_name": RUNS_FILE, "name": "podcast_runs", "folder": ""}
 WORKER, WORKER_FILE = "Podcast on demand | Make episode", "podcast_radar_research_to_podcast.recipe.json"
 API_FILE, RESULT_FILE, GROUP_FILE = "podcast_api.recipe.json", "podcast_result_api.recipe.json", "podcast_api.api_group.json"
-RS_CONN = {"folder": "Shared", "name": "Render service", "zip_name": "Shared/render_service.connection.json"}
-GMAIL_CONN = {"folder": "Shared", "name": "My Gmail account", "zip_name": "Shared/my_gmail_account.connection.json"}
+RS_CONN = {"folder": "Animate story POC", "name": "Render service", "zip_name": "Animate story POC/render_service.connection.json"}
+GMAIL_CONN = {"folder": "New project", "name": "My Gmail account", "zip_name": "New project/my_gmail_account.connection.json"}
 LEDGER = {"zip_name": "build_ledger_log_run.recipe.json", "name": "Build Ledger | Log run", "folder": ""}
 LEDGER_PARAMS = ["build", "recipe_name", "job_ref", "started_at", "duration_ms", "steps_json"]
 JOB_ID = "#{_dp('{\"pill_type\":\"job_context\",\"path\":[\"job_id\"]}')}"
@@ -393,7 +393,8 @@ if __name__ == "__main__":
                    "name": "Podcast API", "soap": False, "soap_config": None, "use_prefix": True, "version": "1.0"})
     for name, path, rname, rfile in (("Start podcast", "podcast/start", "Podcast API", API_FILE),
                                      ("Podcast result", "podcast/result", "Podcast result API", RESULT_FILE)):
-        w(f"podcast_{path.split('/')[1]}.api_endpoint.json",
+        # file name = the server's endpoint name (wk pull renames to it; a different local name creates a duplicate on push, G30)
+        w(name.lower().replace(" ", "_") + ".api_endpoint.json",
           {"api_group_id": grp, "legacy": False, "method": "POST", "name": name, "path": path,
            "recipe_id": {"folder": "", "name": rname, "zip_name": rfile}, "validate_request": False})
     print("wrote", OUT)

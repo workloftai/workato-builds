@@ -2,50 +2,30 @@
 
 I send a plain-English source doc; the recipe starts a Gemini Notebook episode on our own render service, long-polls until it is ready, saves the run, emails me the link and logs the job to the Build Ledger. Async API: start returns a run id at once, result returns the MP3. No AI calls inside Workato.
 
-3 recipes, 27 steps: 0 AI, 1 formula/Python, 19 action, 7 control.
+3 recipes, 9 steps: 0 AI, 1 formula/Python, 8 action, 0 control.
 
 _Generated from the recipe JSON by `tools/docgen.py`._
 
 ## How the recipes connect
 
-- `Podcast on demand | Make episode` → **Build Ledger | Log run** (async)
-- `Podcast on demand | Make episode` → **Build Ledger | Log run** (async)
 - `POST /podcast-v1/podcast/start` → **Podcast API** (request)
 - `Podcast API` → **Podcast on demand | Make episode** (async)
 - `POST /podcast-v1/podcast/result` → **Podcast result API** (request)
 
-## Podcast on demand | Make episode
+## Podcast radar: research to podcast
 
-Podcast on demand: Bob's source doc in, Gemini Notebook podcast out, link emailed to Alf, run logged to the Build Ledger. Started by Podcast API (POST /podcast/start), polled via POST /podcast/result.
+Podcast radar: research text in, podcast MP3 out, link emailed. Gemini Notebook Audio Overview when its login is alive, else Claude/Kimi script + Cartesia voices. Callable from the weekly radar recipe.
 
 **Starts as:** Recipe function `called by other recipes`
-**Input:** run_id, run_record_id, title, focus, format, source_text, email_to  
-**Output:** status, mp3_url, podcast_id, error  
-**Connections:** Data tables, Gmail (My Gmail account), HTTP (Render service), Recipe functions, Variables
+**Input:** research_text, title, source_urls, focus, format, length, engine, email_to  
+**Output:** status, mp3_url, engine, fallback, duration_s, notebook_id, podcast_id, error  
+**Connections:** Gmail (My Gmail account), HTTP (Render service), Recipe functions
 
 | # | Tag | Step | What it does |
 |---|---|---|---|
-| 1 | CONTROL | Monitor (try) | Monitor the whole job; on any error mark the run failed and fail the job. |
-| 2 | ACTION | &nbsp;&nbsp;HTTP request · POST /podcast | render service POST /podcast (no wait). Gemini Notebook only: makes the notebook, adds the source doc, starts the Audio Overview. Retries off so a timeout never makes a second notebook. |
-| 3 | ACTION | &nbsp;&nbsp;Variables: declare_variable | WORKFLOW: pod_status = the status the start call returned (queued) |
-| 4 | ACTION | &nbsp;&nbsp;Variables: declare_variable | WORKFLOW: poll deadline = now + 30 minutes (epoch seconds) |
-| 5 | CONTROL | &nbsp;&nbsp;Repeat | CONTROL: repeat the long-poll until done, failed or past the deadline |
-| 6 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;HTTP request · GET /podcast/#{_dp('{"pill_type": "output", "provider": "rest", "line": "start_podcast", "path": ["response", "podcast_id"]}')}?wait_s=110 | 4a ACTION: long-poll GET /podcast/<id>?wait_s=110 (the service holds the request until done/failed or 110 s, under the HTTP timeout) |
-| 7 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Variables: update_variables | 4b WORKFLOW: store the latest status for the loop condition |
-| 8 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Repeat while |  |
-| 9 | CONTROL | &nbsp;&nbsp;If | WORKFLOW: done or not? (a formula, not the model) |
-| 10 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Data table: update row · podcast_runs | save the result on the run row |
-| 11 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Gmail: send_mail | email Alf the MP3 link, or the reason it failed (never a silent miss) |
-| 12 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (async) · Build Ledger | Log run | log this job (done) to the Build Ledger (async, one task): which steps were WORKFLOW or ACTION. No AI tokens: Gemini Notebook does the generation as an outside service. |
-| 13 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Return result | Return the result to the caller |
-| 14 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Else |  |
-| 15 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Data table: update row · podcast_runs | save the failure on the run row |
-| 16 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Gmail: send_mail | email Alf the MP3 link, or the reason it failed (never a silent miss) |
-| 17 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (async) · Build Ledger | Log run | log this job (failed) to the Build Ledger (async, one task): which steps were WORKFLOW or ACTION. No AI tokens: Gemini Notebook does the generation as an outside service. |
-| 18 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Return result | Return the result to the caller |
-| 19 | CONTROL | &nbsp;&nbsp;On error |  |
-| 20 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Data table: update row · podcast_runs | Mark the run failed |
-| 21 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | End the job as FAILED after recording the error |
+| 1 | ACTION | HTTP request · POST /podcast | Create notebook, add sources, generate the Audio Overview, download, convert to MP3. wait=true holds the request until done/failed (up to 25 min). Retries off so a timeout never makes a second notebook. |
+| 2 | ACTION | Gmail: send_mail | Deliver: MP3 link on success, the reason on failure (never a silent miss). Flags when the Gemini Notebook login has expired and the fallback voices were used. |
+| 3 | ACTION | Return result | Hand the result back to the caller (the weekly radar recipe or a manual test). |
 
 ## Podcast API
 
