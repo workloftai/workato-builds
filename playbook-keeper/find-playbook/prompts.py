@@ -1,6 +1,6 @@
 # Gateway prompt. No apostrophes and no newlines (embedded in a Ruby single-quoted string).
 ROUTE = "demo-by-team"
-PARAMS = {"max_tokens": 1000, "reasoning_effort": "low"}
+PARAMS = {"max_tokens": 500, "reasoning_effort": "low"}
 SYS = " ".join("""
 You route a task to a playbook. The user message is JSON with text (what Alf or Bob is about to work on) and playbooks
 (a list of playbook names with keywords). Pick the ONE playbook that clearly governs this task, or none if no playbook fits.
