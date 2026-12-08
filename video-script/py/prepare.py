@@ -47,7 +47,7 @@ PROOF_SYS = (
     "\"to\": \"corrected text\", \"why\": \"short reason\"}], \"questions\": [{\"text\": \"exact text\", \"suggestion\": \"\", "
     "\"why\": \"\"}], \"corrected_transcript\": \"full transcript with the fixes applied\"}"
 )
-ROUTE, MAX_TOKENS, EFFORT = "demo-by-team", 12000, "medium"   # async stages: quality over speed
+ROUTE, MAX_TOKENS, EFFORT = "demo-by-team", 12000, "low"   # 8 Dec (Optimiser #6): medium let long stages pass 60 s, the route fell back to Haiku, which rejects reasoning_effort (400). Low for every stage (G31).
 
 
 def main(input):
@@ -94,7 +94,7 @@ def main(input):
         user = {"topic": ctx.get("topic", ""), "scope": ctx.get("scope", ""), "ui_labels": ctx.get("ui_labels", []),
                 "story": ctx.get("story", ""), "stills": ctx.get("stills", []), "target_seconds": ctx["target_seconds"], "plaud": text}
     # proof: low effort (7 Dec). At medium the route's primary model passes 60 s and falls back to Haiku, which rejects reasoning_effort.
-    body = {"model": ROUTE, "max_tokens": MAX_TOKENS, "reasoning_effort": "low" if stage == "proof" else EFFORT,
+    body = {"model": ROUTE, "max_tokens": MAX_TOKENS, "reasoning_effort": EFFORT,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": json.dumps(user, ensure_ascii=False)}]}
     return {"request_json": json.dumps(body, ensure_ascii=False), "stage": stage, "context_json": json.dumps(ctx, ensure_ascii=False),
             "prev_versions_json": row.get("versions_json") or "[]", "transcript": text if stage in ("post", "proof") else "",
