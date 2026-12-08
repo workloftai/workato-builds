@@ -2,7 +2,7 @@
 
 Source text in, carousel PDF out. One AI call writes the slides; Python enforces the rules; a separate function renders the PDF; the final step returns it.
 
-4 recipes, 27 steps: 1 AI, 2 formula/Python, 13 action, 11 control.
+4 recipes, 29 steps: 1 AI, 3 formula/Python, 14 action, 11 control.
 
 _Generated from the recipe JSON by `tools/docgen.py`._
 
@@ -12,6 +12,7 @@ _Generated from the recipe JSON by `tools/docgen.py`._
 - `LinkedIn carousel API` → **LinkedIn carousel** (async)
 - `POST /linkedin-carousel-v1/carousel/result` → **LinkedIn carousel result API** (request)
 - `LinkedIn carousel` → **Render carousel PDF** (waits)
+- `LinkedIn carousel` → **Build Ledger | Log run** (async)
 
 ## LinkedIn carousel API
 
@@ -68,11 +69,13 @@ Source text → LinkedIn carousel PDF. ONE Model Gateway call writes the slides;
 | 12 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | Render failed: fail the job with the render error. |
 | 13 | CONTROL | &nbsp;&nbsp;If |  |
 | 14 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Data table: update row · carousel_runs | Store the PDF link on the run row (carousel_runs) for the API caller |
-| 15 | ACTION | &nbsp;&nbsp;Return result | return the carousel PDF |
-| 16 | CONTROL | &nbsp;&nbsp;On error |  |
-| 17 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;If |  |
-| 18 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Data table: update row · carousel_runs | Mark the run failed with the reason |
-| 19 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | End the job as FAILED after recording the error. |
+| 15 | FORMULA | &nbsp;&nbsp;Python code | list the steps, real AI tokens and chars for the Build Ledger |
+| 16 | ACTION | &nbsp;&nbsp;Call recipe function (async) · Build Ledger | Log run | log this job to the Build Ledger (async, one task): WORKFLOW / AI / ACTION steps and the real AI tokens |
+| 17 | ACTION | &nbsp;&nbsp;Return result | return the carousel PDF |
+| 18 | CONTROL | &nbsp;&nbsp;On error |  |
+| 19 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;If |  |
+| 20 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Data table: update row · carousel_runs | Mark the run failed with the reason |
+| 21 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | End the job as FAILED after recording the error. |
 
 ## Render carousel PDF
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LinkedIn carousel (Workato, your Workato project). Planned with the Recipe Recipe .
+"""LinkedIn carousel (Workato, project Alf Builds). Planned with the Recipe Recipe.
 
   linkedin_carousel (function)          source text -> 1 gateway call -> deterministic checks -> render PDF -> return PDF
   render_carousel_pdf (function)        carousel JSON -> render service POST /carousel-pdf -> PDF link
@@ -15,15 +15,17 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, ".."))
+sys.path.insert(0, os.path.expanduser("~/workato/call-followup"))
 import prompts
-from lib import workato_json as BR   # api_trigger, api_return, f, template
+import build_recipes as BR   # api_trigger, api_return, f
+sys.path.insert(0, os.path.expanduser("~/workato/lib"))
+import ledger
 
-DEV = os.environ.get("WK_PROJECT_DIR", os.path.expanduser("~/wk-project"))   # your linked wk project
-OUT = os.path.join(DEV, os.environ.get("WK_FOLDER", "Builds"))   # the Workato project folder
+DEV = os.path.expanduser("~/workato/wk-dev")
+OUT = os.path.join(DEV, "Alf Builds")
 f = BR.f
-GW_CONN = {"folder": "", "name": "Workato AI Gateway", "zip_name": "workato_ai_gateway.connection.json"}
-RS_CONN = {"folder": "", "name": "Render service", "zip_name": "render_service.connection.json"}
+GW_CONN = {"folder": "AGW", "name": "Workato AI Gateway", "zip_name": "AGW/workato_ai_gateway.connection.json"}
+RS_CONN = {"folder": "Animate story POC", "name": "Render service", "zip_name": "Animate story POC/render_service.connection.json"}
 RUNS_FILE = "carousel_runs.workato_db_table.json"
 RUNS_TABLE = {"zip_name": RUNS_FILE, "name": "carousel_runs", "folder": ""}
 MAIN, RENDER = "LinkedIn carousel", "Render carousel PDF"
@@ -127,7 +129,7 @@ RRES = [f("status", "Status", optional=False), f("pdf_url", "PDF URL"), f("html_
 
 
 def render_http(num):
-    ref = {"code": BR.template("rest_http_step.json")}
+    ref = json.load(open(os.path.join(DEV, "Call follow-up", "call_follow_up.recipe.json")))
 
     def find(s):
         if s.get("provider") == "rest":
@@ -178,7 +180,7 @@ def render_recipe():
 
 # ------------------------------------------------------------------ main function
 def gateway_step(num):
-    ref = BR.template("gateway_http_step.json")
+    ref = json.load(open(os.path.expanduser("~/workato/lib/gateway_http_step.json")))   # stable copy: wk pull renamed the AGW reference file (7 Dec)
     s = json.loads(json.dumps(ref))
     user = ("{'topic' => " + param("topic") + ", 'audience' => (" + param("audience") +
             ".presence || 'Workato customers and IT leaders on LinkedIn'), 'source' => " + param("source_text") + ".to_s[0, 12000]}.to_json")
@@ -249,6 +251,11 @@ def main_recipe():
                     {"status": "success", "pdf_url": "#{" + r("pdf_url") + "}", "html_url": "#{" + r("html_url") + "}",
                      "pages": "#{" + r("pages") + "}", "checks": "#{" + c("checks") + "}", "error_message": "none"},
                     "7 FINAL: return the carousel PDF")
+    lsteps = py_step(0, "ledger_steps", "DETERMINISTIC: list the steps, real AI tokens and chars for the Build Ledger", "ledger_steps.py",
+                     {"source_text": "#{" + param("source_text") + "}", "carousel_json": "#{" + c("carousel_json") + "}",
+                      "prompt_tokens": "#{" + c("prompt_tokens") + "}", "completion_tokens": "#{" + c("completion_tokens") + "}"}, ["steps_json"])
+    lg = ledger.ledger_step("linkedin-carousel", MAIN, "#{" + dp("py_eval", "ledger_steps", "output", "steps_json") + "}", "lc-log-to-ledger",
+                            "ACTION: log this job to the Build Ledger (async, one task): WORKFLOW / AI / ACTION steps and the real AI tokens")
     catch_msg = "#{_dp('{\"pill_type\":\"output\",\"provider\":\"catch\",\"line\":\"catch_errors\",\"path\":[\"message\"]}')}"
     catch_block = [
         if_present(12, "if_run_record_failed", param("run_record_id"),
@@ -265,7 +272,7 @@ def main_recipe():
     tryb = {"number": 1, "keyword": "try", "as": "try_pipeline", "uuid": "lc-try-pipeline", "skip": False, "input": {},
             "comment": "Monitor the pipeline; on any error record the failure on the run row and fail the job.",
             "extended_input_schema": [], "extended_output_schema": [],
-            "block": [gateway_step(1), check, if_bad, render, if_rfail, save, ret, catch]}
+            "block": [gateway_step(1), check, if_bad, render, if_rfail, save, lsteps, lg, ret, catch]}
     # number the try's children in order (the builder above uses fixed numbers; recompute to be safe)
     seq = iter(range(1, 100))
 
@@ -277,7 +284,7 @@ def main_recipe():
     return {"name": MAIN, "description":
             "Source text -> LinkedIn carousel PDF. ONE Model Gateway call writes the slides; Python checks guarantee no em-dashes, "
             "word limits and no number that is not in the source; Render carousel PDF makes the 1080x1350 PDF. Planned with the Recipe Recipe. "
-            "Source: workato-builds/linkedin-carousel.",
+            "Source: ~/workato/linkedin-carousel.",
             "version": 1, "private": True, "concurrency": 2,
             "code": fn_trigger(PARAMS + [RUNREC], RESULT, [tryb], "lc-trigger"),
             "config": [{"keyword": "application", "provider": "workato_recipe_function", "skip_validation": False, "account_id": None},
@@ -378,9 +385,9 @@ if __name__ == "__main__":
     grp = {"folder": "", "name": "LinkedIn carousel API", "zip_name": GROUP_FILE}
     w(GROUP_FILE, {"description": "Bob: source text -> LinkedIn carousel PDF", "handle": "linkedin-carousel-v1",
                    "name": "LinkedIn carousel API", "soap": False, "soap_config": None, "use_prefix": True, "version": "1.0"})
-    w("linkedin_carousel_start.api_endpoint.json", {"api_group_id": grp, "legacy": False, "method": "POST", "name": "Start carousel",
+    w("start_carousel.api_endpoint.json", {"api_group_id": grp, "legacy": False, "method": "POST", "name": "Start carousel",
         "path": "carousel", "recipe_id": {"folder": "", "name": "LinkedIn carousel API", "zip_name": API_FILE}, "validate_request": False})
-    w("linkedin_carousel_result.api_endpoint.json", {"api_group_id": grp, "legacy": False, "method": "POST", "name": "Carousel result",
+    w("carousel_result.api_endpoint.json", {"api_group_id": grp, "legacy": False, "method": "POST", "name": "Carousel result",
         "path": "carousel/result", "recipe_id": {"folder": "", "name": "LinkedIn carousel result API", "zip_name": RESULT_FILE},
         "validate_request": False})
     print("wrote", OUT)

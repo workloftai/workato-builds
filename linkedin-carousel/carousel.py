@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Make a LinkedIn carousel through the Workato recipe (your Workato project): POST /carousel, poll /carousel/result, download the PDF.
+"""Make a LinkedIn carousel through the Workato recipe (Alf Builds): POST /carousel, poll /carousel/result, download the PDF.
 Usage: carousel.py <source file> "<topic>" [--handle "Alfred Churchill"] [--out file.pdf]"""
 import argparse, json, os, subprocess, time, urllib.request
 HERE = os.path.dirname(os.path.realpath(__file__))
-API = os.environ["WORKATO_APIM_BASE"].rstrip("/") + "/linkedin-carousel-v1"
+API = "https://apim.workato.com/<your-api-handle>/linkedin-carousel-v1"
 KEY = open(os.path.join(HERE, ".api_key")).read().strip()
 ap = argparse.ArgumentParser(); ap.add_argument("source"); ap.add_argument("topic")
 ap.add_argument("--handle", default="Alfred Churchill"); ap.add_argument("--out", default=""); a = ap.parse_args()
