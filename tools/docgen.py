@@ -221,6 +221,7 @@ def page(b, x):
     <footer><span>Personal builds and views of Alfred Churchill; not official Workato content. Fictional data only.</span>
       <img src="/workato/assets/workato-wordmark-white.svg" alt="Workato"></footer>
   </div>
+  <script src="/workato/assets/flow-bg.js" defer></script>
 </body>
 </html>
 '''
