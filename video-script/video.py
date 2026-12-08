@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bob's client for the staged Video script recipe (Workato). Each call waits for the stage and prints its output.
+"""Bob's client for the staged Video script recipe (Workato, Alf Builds). Each call waits for the stage and prints its output.
   video.py start <context.json> <plaud.txt>          -> stage script (prints run_id, script, questions)
   video.py next <run_id> revise <notes.txt|"notes">  -> stage revise
   video.py next <run_id> post <transcript.txt>       -> stage post
@@ -8,7 +8,7 @@
 Runs saved to runs/<run_id>.json."""
 import json, os, subprocess, sys, time
 HERE = os.path.dirname(os.path.realpath(__file__))
-API = os.environ["WORKATO_APIM_BASE"].rstrip("/") + "/video-script-v1/video"
+API = "https://apim.workato.com/<your-api-handle>/video-script-v1/video"
 KEY = open(os.path.join(HERE, ".api_key")).read().strip()
 
 

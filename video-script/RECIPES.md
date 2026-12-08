@@ -2,7 +2,7 @@
 
 A staged recipe that stops to ask a human between stages: script from demo notes, revise with notes, then LinkedIn post copy from the final transcript. One data table row holds the state.
 
-4 recipes, 30 steps: 1 AI, 4 formula/Python, 16 action, 9 control.
+4 recipes, 32 steps: 1 AI, 5 formula/Python, 17 action, 9 control.
 
 _Generated from the recipe JSON by `tools/docgen.py`._
 
@@ -13,6 +13,7 @@ _Generated from the recipe JSON by `tools/docgen.py`._
 - `POST /video-script-v1/video/next` → **Video script next API** (request)
 - `Video script next API` → **Video script stage** (async)
 - `POST /video-script-v1/video/result` → **Video script result API** (request)
+- `Video script stage` → **Build Ledger | Log run** (async)
 
 ## Video script API
 
@@ -87,10 +88,12 @@ Staged video script (house rule H06): stage script | revise | post. Python build
 | 10 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Data table: update row · video_runs | Save the post copy on the run row |
 | 11 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Else |  |
 | 12 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Data table: update row · video_runs | Save the script version on the run row |
-| 13 | ACTION | &nbsp;&nbsp;Return result | Return the stage output and what Bob must ask Alfred |
-| 14 | CONTROL | &nbsp;&nbsp;On error |  |
-| 15 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Data table: update row · video_runs | Mark the run failed |
-| 16 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | End the job as FAILED after recording the error |
+| 13 | FORMULA | &nbsp;&nbsp;Python code | list the steps, real AI tokens and chars for the Build Ledger |
+| 14 | ACTION | &nbsp;&nbsp;Call recipe function (async) · Build Ledger | Log run | log this stage to the Build Ledger (async, one task): WORKFLOW / AI / ACTION steps and the real AI tokens |
+| 15 | ACTION | &nbsp;&nbsp;Return result | Return the stage output and what Bob must ask Alfred |
+| 16 | CONTROL | &nbsp;&nbsp;On error |  |
+| 17 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Data table: update row · video_runs | Mark the run failed |
+| 18 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | End the job as FAILED after recording the error |
 
 ## Data tables
 

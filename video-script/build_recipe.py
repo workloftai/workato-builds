@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Video script (Workato, your Workato project): a STAGED recipe (house rule H06). Planned with the Recipe Recipe
+"""Video script (Workato, project Alf Builds): a STAGED recipe (house rule H06). Planned with the Recipe Recipe
 . Bob calls a stage, asks Alfred on Telegram, calls the next stage.
 
   video_script_stage (function)        stage script | revise | post: read run row -> Python builds the ONE gateway request
@@ -14,13 +14,15 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, ".."))
-from lib import workato_json as BR   # api_trigger, api_return, f, template
+sys.path.insert(0, os.path.expanduser("~/workato/call-followup"))
+import build_recipes as BR   # api_trigger, api_return, f
+sys.path.insert(0, os.path.expanduser("~/workato/lib"))
+import ledger
 
-DEV = os.environ.get("WK_PROJECT_DIR", os.path.expanduser("~/wk-project"))   # your linked wk project
-OUT = os.path.join(DEV, os.environ.get("WK_FOLDER", "Builds"))   # the Workato project folder
+DEV = os.path.expanduser("~/workato/wk-dev")
+OUT = os.path.join(DEV, "Alf Builds")
 f = BR.f
-GW_CONN = {"folder": "", "name": "Workato AI Gateway", "zip_name": "workato_ai_gateway.connection.json"}
+GW_CONN = {"folder": "AGW", "name": "Workato AI Gateway", "zip_name": "AGW/workato_ai_gateway.connection.json"}
 RUNS_FILE = "video_runs.workato_db_table.json"
 RUNS_TABLE = {"zip_name": RUNS_FILE, "name": "video_runs", "folder": ""}
 STAGE, STAGE_FILE = "Video script stage", "video_script_stage.recipe.json"
@@ -108,7 +110,7 @@ def stop(num, alias, reason_formula, comment):
 
 # ------------------------------------------------------------------ stage function
 def gateway_step(num):
-    ref = BR.template("gateway_http_step.json")
+    ref = json.load(open(os.path.expanduser("~/workato/lib/gateway_http_step.json")))   # stable copy: wk pull renamed the AGW reference file (7 Dec)
     s = json.loads(json.dumps(ref))
     s.update(number=num, **{"as": "ask_gateway"}, uuid="vs-ask-gateway",
              comment="3 JUDGEMENT ONLY: one Model Gateway call for this stage (script, revise or post), JSON out")
@@ -170,6 +172,13 @@ def stage_recipe():
            "extended_input_schema": [{"label": "Result", "name": "result", "type": "object", "properties": [dict(r) for r in RESULT]}],
            "extended_output_schema": [{"label": "Result", "name": "result", "type": "object", "properties": [dict(r) for r in RESULT]}],
            "visible_config_fields": ["result"] + [f"result.{r['name']}" for r in RESULT], "uuid": "vs-return-stage", "skip": False}
+    lsteps = py_step(0, "ledger_steps", "DETERMINISTIC: list the steps, real AI tokens and chars for the Build Ledger", "ledger_steps.py",
+                     {"stage": pr("stage"), "input_text": "#{" + param("input_text") + "}", "context_json": pr("context_json"),
+                      "prev_versions_json": pr("prev_versions_json"), "transcript": pr("transcript"), "request_json": pr("request_json"),
+                      "script_json": ck("script_json"), "post_text": ck("post_text"), "script_md": ck("script_md"),
+                      "questions": ck("questions"), "checks": ck("checks"), "tokens": ck("tokens")}, ["steps_json"])
+    lg = ledger.ledger_step("video-script", STAGE, "#{" + dp("py_eval", "ledger_steps", "output", "steps_json") + "}", "vs-log-to-ledger",
+                            "ACTION: log this stage to the Build Ledger (async, one task): WORKFLOW / AI / ACTION steps and the real AI tokens")
     msg = "#{_dp('{\"pill_type\":\"output\",\"provider\":\"catch\",\"line\":\"catch_errors\",\"path\":[\"message\"]}')}"
     catch = {"number": 0, "keyword": "catch", "as": "catch_errors", "uuid": "vs-catch-errors", "skip": False,
              "input": {"max_retry_count": 0, "retry_interval": 2}, "extended_input_schema": [], "extended_output_schema": [],
@@ -178,7 +187,7 @@ def stage_recipe():
                             "End the job as FAILED after recording the error")]}
     tryb = {"number": 1, "keyword": "try", "uuid": "vs-try-pipeline", "skip": False, "input": {},
             "comment": "Monitor the stage; on any error mark the run failed and fail the job.",
-            "extended_input_schema": [], "extended_output_schema": [], "block": steps + [bad, branch, ret, catch]}
+            "extended_input_schema": [], "extended_output_schema": [], "block": steps + [bad, branch, lsteps, lg, ret, catch]}
     seq = iter(range(1, 200))
 
     def renum(ss):
@@ -195,7 +204,7 @@ def stage_recipe():
     return {"name": STAGE, "description":
             "Staged video script (house rule H06): stage script | revise | post. Python builds ONE Model Gateway request per stage from the "
             "run row; Python checks (no em-dashes, no trailer lines, only real UI labels, no money on dashboard beats, length vs target, "
-            "post numbers only from the transcript). Bob asks Alfred between stages. Source: workato-builds/video-script.",
+            "post numbers only from the transcript). Bob asks Alfred between stages. Source: ~/workato/video-script.",
             "version": 1, "private": True, "concurrency": 2, "code": trig,
             "config": [{"keyword": "application", "provider": "workato_recipe_function", "skip_validation": False, "account_id": None},
                        {"keyword": "application", "name": "workato_db_table", "provider": "workato_db_table", "skip_validation": False, "account_id": None},
@@ -341,7 +350,7 @@ if __name__ == "__main__":
     for name, path, rname, rfile in (("Start video script", "video/start", "Video script API", API_FILE),
                                      ("Next video stage", "video/next", "Video script next API", NEXT_FILE),
                                      ("Video script result", "video/result", "Video script result API", RESULT_FILE)):
-        w(f"video_script_{path.split('/')[1]}.api_endpoint.json",
+        w(name.lower().replace(" ", "_") + ".api_endpoint.json",   # server name (G30)
           {"api_group_id": grp, "legacy": False, "method": "POST", "name": name, "path": path,
            "recipe_id": {"folder": "", "name": rname, "zip_name": rfile}, "validate_request": False})
     print("wrote", OUT)
