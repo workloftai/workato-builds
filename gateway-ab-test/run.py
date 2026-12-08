@@ -7,7 +7,7 @@ import prompts
 HERE = os.path.dirname(os.path.abspath(__file__))
 GW = os.environ["WORKATO_GW_URL"].rstrip("/") + "/chat/completions"
 GWKEY = os.environ["WORKATO_GW_KEY_RECIPE"]
-API = os.environ["WORKATO_APIM_BASE"].rstrip("/") + "/triage-ab-test-v1/triage"
+API = "https://apim.workato.com/<your-api-handle>/triage-ab-test-v1/triage"
 APIKEY = open(os.path.join(HERE, ".api_key")).read().strip()
 
 def post(url, headers, body, timeout=120):
