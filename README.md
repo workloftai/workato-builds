@@ -33,7 +33,6 @@ simple rules: measured, not universal.
 | [`video-script/`](./video-script) | Staged recipe | A recipe that stops to ask a human between stages; state in a data table row |
 | [`linkedin-carousel/`](./linkedin-carousel) | Async API | One AI call writes slides; Python enforces limits and drops any number not in the source; PDF out |
 | [`recipe-recipe/`](./recipe-recipe) | Planner | A recipe that plans recipes, from 63 guidance rows kept in a data table |
-| [`daily-todo-digest/`](./daily-todo-digest) | Scheduled | The one I use most: no AI at all, every step has one right answer |
 | [`gateway-ab-test/`](./gateway-ab-test) | Experiment | Straight to the model vs through a recipe |
 
 ## Recipe docs
