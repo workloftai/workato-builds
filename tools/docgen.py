@@ -144,7 +144,8 @@ def load_build(b):
 def md(b, x):
     L = [f"# {b['title']}: the recipes", "", b["summary"], "",
          f"{len(x['recipes'])} recipes, {sum(len(r['steps']) for r in x['recipes'])} steps: "
-         f"{x['tally']['AI']} AI, {x['tally']['FORMULA']} formula/Python, {x['tally']['ACTION']} action, {x['tally']['CONTROL']} control.",
+         f"{x['tally']['AI']} AI, {x['tally']['FORMULA']} formula/Python, {x['tally']['ACTION']} action, {x['tally']['CONTROL']} control "
+         f"({x['tally']['AI']} probabilistic, {x['tally']['FORMULA'] + x['tally']['ACTION'] + x['tally']['CONTROL']} deterministic).",
          "", "_Generated from the recipe JSON by `tools/docgen.py`._", "", "## How the recipes connect", ""]
     L += [f"- `{a}` → **{c}** ({how})" for a, c, how in x["edges"]] or ["- One recipe."]
     for r in x["recipes"]:
@@ -199,7 +200,7 @@ def page(b, x):
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,800;1,9..144,500&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/workato/recipes.css?v=CACHEBUST">
+  <link rel="stylesheet" href="/workato/recipes.css?v=20261209">
 </head>
 <body>
   <div class="wrap">
