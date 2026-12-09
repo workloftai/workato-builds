@@ -204,7 +204,7 @@ def page(b, x):
 <body>
   <div class="wrap">
     <header class="top">
-      <a class="brand" href="/workato/"><img src="/workato/assets/workato-wordmark-white.svg" alt="Workato"><span>Builds, by Workloft</span></a>
+      <a class="brand" href="/workato/"><b style="font-family:Fraunces,Georgia,serif;font-weight:800;font-size:22px;line-height:1;letter-spacing:-.01em;color:#f7f6ff">Workato</b><span>Builds, by Workloft</span></a>
       <a class="back" href="/workato/#{e(b["slug"])}">&larr; All builds</a>
     </header>
     <p class="eyebrow">Recipe view · {e(b["date"])}</p>
@@ -219,7 +219,7 @@ def page(b, x):
     {"".join(cards)}
     {"<h2>Data tables</h2><ul class='tables'>" + tables + "</ul>" if tables else ""}
     <footer><span>Personal builds and views of Alfred Churchill; not official Workato content. Fictional data only.</span>
-      <img src="/workato/assets/workato-wordmark-white.svg" alt="Workato"></footer>
+      <b style="font-family:Fraunces,Georgia,serif;font-weight:800;font-size:20px;line-height:1;letter-spacing:-.01em;color:#f7f6ff">Workato</b></footer>
   </div>
   <script src="/workato/assets/flow-bg.js" defer></script>
 </body>
