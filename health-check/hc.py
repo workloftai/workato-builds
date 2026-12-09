@@ -25,6 +25,8 @@ SELF = "Health | Run everything"
 # Daily checks: both their silence (G40) and what they FOUND count. name -> how to read the last run and its result
 DAILY = {"Connector check": "connector", "Site Sync | Drift check": "site-sync", "Ships Health | Check": "ships-health",
          "Agent sign-in check": "agent-auth"}
+# Services the recipes call out to (G16): a dead one fails every job that needs it, so check it directly
+SERVICES = json.load(open(os.path.join(HERE, "config.json"))).get("services", {})   # name -> health URL (local config)
 ISSUE_TABLES = {"site-sync": os.path.join(WORKATO, "site-sync", "table_created.json"),
                 "ships-health": os.path.join(WORKATO, "ships-health", "table_created.json")}
 
@@ -143,7 +145,20 @@ def snapshot():
               "lost_at": c.get("connection_lost_at"), "used_by": used.get(c["id"], [])} for c in cs]
     daily = [daily_check(name, kind, rs) for name, kind in DAILY.items()]
     return {"now": t.isoformat(timespec="seconds"), "expected": list(exp["recipes"]), "recipes": snap_recipes, "connections": conns,
-            "tests": run_tests(), "alerts": alerts(), "daily_checks": daily, "added_to_expected": [r["name"] for r in added]}
+            "tests": run_tests(), "services": services(), "alerts": alerts(), "daily_checks": daily, "added_to_expected": [r["name"] for r in added]}
+
+
+def services():
+    out = []
+    for name, url in SERVICES.items():
+        r = subprocess.run(["curl", "-s", "-m", "15", "-w", "\n%{http_code}", url], capture_output=True, text=True)
+        body, _, code = r.stdout.rpartition("\n")
+        try:
+            ok = code == "200" and json.loads(body).get("ok") is True
+        except Exception:
+            ok = False
+        out.append({"name": name, "ok": ok, "detail": f"HTTP {code or 'no answer'} {body[:150]}"})
+    return out
 
 
 def open_rows(table_file):

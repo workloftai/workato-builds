@@ -10,6 +10,7 @@ FIX = {
     "conn": "Re-authorise the connection in Workato (Connections, then Connect). Every recipe listed in the evidence uses it.",
     "test": "Run the build's qa.json case by hand (hc.py tests --build <build>) and read the response.",
     "alert": "Bob owns this board alert: see the [ALERT] item for the diagnosis.",
+    "service:down": "Restart it (render service: ~/workato/animate-story-poc/render-service/run.sh) and check its /health; every job that needs it fails until then.",
     "check:stale": "The daily check did not run: check its cron line and the bob-bg job log.",
     "check:found": "Another daily check found a problem: its own alert or email has the detail and the fix.",
     "recipe:flaky": "It recovered, but failed several times in 24 h: read the failed jobs (wk recipes jobs <id>) before it fails for good.",
@@ -54,6 +55,9 @@ def evaluate(snap):
     for t in snap.get("tests") or []:
         if not t.get("ok"):
             add(f"test:{t['build']}:{t['case']}", "test", f"Saved test failed: {t['build']} / {t['case']}", snap["now"], t.get("detail", ""))
+    for sv in snap.get("services") or []:
+        if not sv.get("ok"):
+            add(f"service:down:{sv['name']}", "service:down", f"{sv['name']} is down", snap["now"], sv.get("detail", ""))
     for a in snap.get("alerts") or []:
         add(f"alert:{a['key']}", "alert", f"Open alert: {a['key']}", a.get("since"), a.get("message", ""))
     for ch in snap.get("daily_checks") or []:
@@ -71,6 +75,7 @@ def evaluate(snap):
     line = (f"Health {snap['now'][:10]}: {running}/{live} live recipes running, "
             f"{sum(1 for c in conns if c.get('status') == 'success')}/{len(conns)} connections OK, "
             f"{sum(1 for t in tests if t.get('ok'))}/{len(tests)} saved tests passed, "
+            f"{sum(1 for x in snap.get('services') or [] if x.get('ok'))}/{len(snap.get('services') or [])} services up, "
             f"{len(snap.get('alerts') or [])} open alerts, "
             f"{sum(1 for c in snap.get('daily_checks') or [] if not c.get('found'))}/{len(snap.get('daily_checks') or [])} daily checks clean"
             + (f". {len(issues)} issue(s)" if issues else ". All green"))
