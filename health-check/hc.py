@@ -17,7 +17,7 @@ sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, "py"))
 import checks, wkapi
 
 API = "https://apim.workato.com/<your-api-handle>/health-check-v1"
-FOLDER = 36338949          # Alf Builds
+FOLDER = json.load(open(os.path.join(HERE, "config.json")))["folder_id"]   # the build folder (local config, not published)
 EXPECTED = os.path.join(HERE, "expected.json")
 WORKATO = os.path.expanduser("~/workato")
 ALERTS = os.path.expanduser("~/.bob-alerts")
