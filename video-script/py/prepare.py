@@ -20,6 +20,16 @@ SCRIPT_RULES = (
     "Use only numbers from the context field impact (sourced studies) or clearly illustrative sums built from them (say 'roughly' and keep the sum simple). "
     "SIGN-OFF (hard rule): the very last line of the script ends with exactly: If you liked this one, give it a like, and I'll see you on the next one. It is spoken over the final scene; never plan a separate end-card slide for it. "
 )
+# Presentation mode (Alf, 9 Dec 2026, Berner talk track): context mode="presentation" = a live deck, not a video.
+PRESENT_RULES = (
+    "Alfred presents a slide deck LIVE to a customer, with colleagues in the room. Write ONE beat per slide, in slide order: "
+    "still = the slide key from ui_labels order (slide1, slide2, ...), or the segment name given in the input for a no-slide segment "
+    "(e.g. a screen share). Talk naturally, as he would walk the room through it; never read a slide title out like a label "
+    "('On Title you see', 'So, What you shared with us'). Use the customer's people by name where the speaker notes do, and keep "
+    "the questions from the speaker notes. ONLY figures that are on the slides or in the input; never do money maths and never "
+    "invent savings, rates or totals. No impact beat, no sign-off, no 'like and subscribe', no camera talk. "
+    "Target: target_seconds of Alfred talking (the rest of the meeting is conversation). "
+)
 SCRIPT_JSON = (
     "Return ONLY a JSON object, no code fences: {\"title\": \"\", \"beats\": [{\"start\": \"m:ss\", \"end\": \"m:ss\", "
     "\"still\": \"still file or story\", \"line\": \"what Alfred says\"}], \"fact_check\": {\"safe\": [], \"careful\": [], "
@@ -81,12 +91,24 @@ def main(input):
     elif stage == "post":
         system = POST_SYS
         user = {"topic": ctx.get("topic", ""), "transcript": text}
+    elif stage == "revise" and ctx.get("mode") == "presentation":
+        system = ("You revise Alfred Churchill's talk track for a live customer presentation. " + VOICE + PRESENT_RULES +
+                  "Apply every one of Alfred's notes; change nothing else. " + SCRIPT_JSON)
+        user = {"topic": ctx.get("topic", ""), "scope": ctx.get("scope", ""), "slides": ctx.get("ui_labels", []),
+                "target_seconds": ctx["target_seconds"], "current_script": json.loads(row.get("script_json") or "{}"),
+                "alfred_notes": text}
     elif stage == "revise":
         system = ("You revise the script of a Workato demo video for Alfred Churchill. " + VOICE + SCRIPT_RULES +
                   "Apply every one of Alfred's notes; change nothing else. " + SCRIPT_JSON)
         user = {"topic": ctx.get("topic", ""), "scope": ctx.get("scope", ""), "ui_labels": ctx.get("ui_labels", []),
                 "target_seconds": ctx["target_seconds"], "current_script": json.loads(row.get("script_json") or "{}"),
                 "alfred_notes": text}
+    elif ctx.get("mode") == "presentation":
+        stage = "script"
+        system = ("You write Alfred Churchill's spoken talk track for a live customer presentation of a slide deck. " + VOICE +
+                  PRESENT_RULES + SCRIPT_JSON)
+        user = {"topic": ctx.get("topic", ""), "scope": ctx.get("scope", ""), "slides": ctx.get("ui_labels", []),
+                "story": ctx.get("story", ""), "target_seconds": ctx["target_seconds"], "deck_and_notes": text}
     else:
         stage = "script"
         system = ("You write the script of a Workato LinkedIn demo video for Alfred Churchill to record. " + VOICE +

@@ -110,8 +110,9 @@ def main(input):
         return out
     labels = {str(x).strip().lower() for x in ctx.get("ui_labels", []) if str(x).strip()}
     beats = [b for b in (ai.get("beats") or []) if isinstance(b, dict)]
+    present = ctx.get("mode") == "presentation"   # live deck (9 Dec): no sign-off, no UI-label or dashboard-money checks
     SIGNOFF = "if you liked this one, give it a like, and i'll see you on the next one"
-    if beats and SIGNOFF not in re.sub(r"[\u2018\u2019]", "'", str(beats[-1].get("line", ""))).lower():
+    if beats and not present and SIGNOFF not in re.sub(r"[\u2018\u2019]", "'", str(beats[-1].get("line", ""))).lower():
         signoff_missing = True
     else:
         signoff_missing = False
@@ -122,9 +123,11 @@ def main(input):
     for i, b in enumerate(beats, 1):
         b["line"] = dashes(b.get("line"))
         for lab in re.findall(r"\[\[(.+?)\]\]", b["line"]):
-            if labels and lab.strip().lower() not in labels:
+            if labels and not present and lab.strip().lower() not in labels:
                 unknown.add(lab.strip())
-        on_dash = str(b.get("still") or "").lower() not in ("", "story", "-", "chat", "slack", "invoice")
+        on_dash = not present and str(b.get("still") or "").lower() not in ("", "story", "-", "chat", "slack", "invoice")
+        if present and re.search(r"[£$€]\s?\d[\d,.]*\s?(?:m|bn|million|billion)?|\bper (?:rep|year|hour)\b.*[£$€]", b["line"], re.I):
+            checks.append(f"Beat {i}: money figure in a live talk track; keep only figures that are on the slides.")
         if on_dash and re.search(r"[£$€]\s?\d|\b\d[\d,.]*\s?(?:pounds|dollars|euros)\b", b["line"], re.I):
             money.append(i)
         if re.search(TRAILER, b["line"]):
@@ -160,6 +163,10 @@ def main(input):
          "| Time | Still | Line |", "|---|---|---|"]
     for b in beats:
         plain = re.sub(r"\[\[|\]\]", "", b["line"])
+        if present:   # tag each line with where Alfred is in the deck (the read-out doc keeps only the line)
+            st = str(b.get("still", ""))
+            m = re.match(r"slide\s*(\d+)$", st, re.I)
+            plain = f"[{'Slide ' + m.group(1) if m else st.replace('_', ' ').capitalize()}]  {plain}"
         L.append(f"| {b.get('start')} to {b.get('end')} | {b.get('still', '')} | {plain} |")
     for k, lab in (("safe", "SAFE"), ("careful", "CAREFUL"), ("dont_say", "DON'T SAY")):
         if fc.get(k):
