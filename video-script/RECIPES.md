@@ -2,7 +2,7 @@
 
 A staged recipe that stops to ask a human between stages: script from demo notes, revise with notes, then LinkedIn post copy from the final transcript. One data table row holds the state.
 
-4 recipes, 32 steps: 1 AI, 5 formula/Python, 17 action, 9 control.
+4 recipes, 32 steps: 1 AI, 5 formula/Python, 17 action, 9 control (1 probabilistic, 31 deterministic).
 
 _Generated from the recipe JSON by `tools/docgen.py`._
 

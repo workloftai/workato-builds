@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Bob's client for the staged Video script recipe (Workato, Alf Builds). Each call waits for the stage and prints its output.
   video.py start <context.json> <plaud.txt>          -> stage script (prints run_id, script, questions)
+      context mode "presentation" + deck_id: each image-only slide is looked up in the Asset Library first (al.py deck)
   video.py next <run_id> revise <notes.txt|"notes">  -> stage revise
   video.py next <run_id> post <transcript.txt>       -> stage post
   video.py next <run_id> proof <transcript.txt>      -> stage proof (spelling/grammar fixes + questions for Alfred)
   video.py result <run_id>
 Runs saved to runs/<run_id>.json."""
-import json, os, subprocess, sys, time
+import json, os, re, subprocess, sys, time
 HERE = os.path.dirname(os.path.realpath(__file__))
 API = "https://apim.workato.com/<your-api-handle>/video-script-v1/video"
 KEY = open(os.path.join(HERE, ".api_key")).read().strip()
@@ -40,10 +41,53 @@ def wait(rid, t0):
     print("\nASK ALFRED:\n" + (res.get("questions") or ""))
 
 
+def with_assets(ctx, body):
+    """Presentation mode + deck_id (9 Dec 2026): a slide that is only a picture tells the recipe nothing, so look each slide's
+    graphic up in the Asset Library (al.py deck: image hash -> asset row, no AI) and put its exact on-screen text, claims and
+    talk-track hint at the TOP of the input. Then trim per-slide on-screen text (not the graphics) to stay under 14,000 chars."""
+    if ctx.get("mode") != "presentation" or not ctx.get("deck_id"):
+        return body
+    try:
+        r = subprocess.run(["python3", os.path.expanduser("~/workato/asset-library/al.py"), "deck", ctx["deck_id"], "--json"],
+                           capture_output=True, text=True, timeout=300)
+    except subprocess.TimeoutExpired:
+        print("WARNING: asset library lookup timed out after 300 s; carrying on without graphic context"); return body
+    try:
+        hits = [h for h in json.loads(r.stdout or "[]") if h.get("match")]
+    except Exception:
+        print("asset library lookup failed:", (r.stderr or r.stdout)[-300:]); return body
+    if not hits:
+        return body
+    lines = ["GRAPHICS ON THE SLIDES (from the Asset Library: what the picture actually shows; talk about THESE, not just the notes):"]
+    CAP = 4000   # the slides always come first: graphic context gets at most 4,000 of the 14,000 chars (9 Dec QA)
+    per = max(300, (CAP - len(lines[0])) // len(hits) - 2)
+    trimmed = False
+    for h in hits:
+        m = h["match"]
+        line = (f"SLIDE {h['slide']} graphic '{m['title']}': on screen: " + m["on_screen_text"].replace("\n", " | ")[:900]
+                + (" | claims: " + m["claims"].replace("\n", "; ")[:600] if m.get("claims") else "")
+                + (" | how we talked about it before: " + m["talk_track_hint"][:400] if m.get("talk_track_hint") else ""))
+        if len(line) > per:
+            line, trimmed = line[:per - 1] + "…", True
+        lines.append(line)
+        print(f"asset library: slide {h['slide']} -> {m['asset_key']} (distance {m['distance']})")
+    head = "\n".join(lines)[:CAP] + "\n\n"
+    if trimmed:
+        print(f"WARNING: graphic context trimmed to fit {CAP} chars ({len(hits)} graphics)")
+    room = 14000 - len(head)
+    if len(body) > room:   # trim each slide's on-screen line first, then hard-cut, and say so
+        body2 = re.sub(r"(ON SCREEN: )([^\n]{%d})[^\n]*" % 250, r"\1\2…", body)
+        print(f"WARNING: slide text trimmed from {len(body)} to {min(len(body2), room)} chars to fit 14,000"
+              + (" (hard cut: the end of the deck is missing)" if len(body2) > room else ""))
+        body = body2[:room]
+    return head + body
+
+
 cmd, t0 = sys.argv[1], time.time()
 if cmd == "start":
     ctx = json.load(open(sys.argv[2]))
-    r = post("/start", {"context_json": json.dumps(ctx, ensure_ascii=False), "input_text": text(sys.argv[3])[:14000], "topic": ctx.get("topic", "")})
+    body = with_assets(ctx, text(sys.argv[3]))
+    r = post("/start", {"context_json": json.dumps(ctx, ensure_ascii=False), "input_text": body[:14000], "topic": ctx.get("topic", "")})
     wait(r["run_id"], t0)
 elif cmd == "next":
     r = post("/next", {"run_id": sys.argv[2], "stage": sys.argv[3], "input_text": text(sys.argv[4])[:14000]})
