@@ -2,7 +2,7 @@
 
 One call checks the whole lab: every live recipe is running and its last job worked, every connection those recipes use is still signed in, each build's saved tests still pass, and Bob's other daily checks actually ran. Fixed rules in Python, no AI. It emails me only when something new breaks.
 
-1 recipes, 17 steps: 0 AI, 1 formula/Python, 9 action, 7 control.
+1 recipes, 17 steps: 0 AI, 1 formula/Python, 9 action, 7 control (0 probabilistic, 17 deterministic).
 
 _Generated from the recipe JSON by `tools/docgen.py`._
 

@@ -73,6 +73,8 @@ def run_tests(only=None):
         if only and build != only:
             continue
         spec = json.load(open(q))
+        if "api" not in spec or "cases" not in spec:
+            continue  # other qa formats (e.g. token-optimiser) are not daily API tests
         key = open(os.path.join(os.path.dirname(q), spec["api"]["key_file"])).read().strip()
         changed = False
         for c in spec["cases"]:
@@ -193,7 +195,14 @@ def daily_check(name, kind, rs):
     r = next((x for x in rs if x["name"] == name), {})
     rows = open_rows(ISSUE_TABLES[kind])
     found = ["could not read its issues table"] if rows is None else [x.get("issue") + (f" (since {x['since']})" if x.get("since") else "") for x in rows]
-    return {"name": name, "last_run": r.get("last_run_at"), "found": found, "source": f"Workato recipe {r.get('id')} + its open issues"}
+    # last_run_at on the recipe is NOT the last job for API-called recipes (10 Dec: stuck at 8 Dec while jobs ran daily), so use the newest job
+    last = r.get("last_run_at")
+    if r.get("id"):
+        s, j = wkapi.call("GET", f"/api/recipes/{r['id']}/jobs?per_page=1")
+        items = (j.get("items") or []) if s == 200 and isinstance(j, dict) else []
+        if items and items[0].get("started_at"):
+            last = items[0]["started_at"]
+    return {"name": name, "last_run": last, "found": found, "source": f"Workato recipe {r.get('id')} + its open issues"}
 
 
 def post(path, body):
