@@ -9,7 +9,8 @@ IDs, workspace URLs and connection folders are never emitted.
 Usage: docgen.py <manifest.json>
 manifest: {"builds": [{"slug", "title", "summary", "date", "dir": "<wk project folder>", "recipes": ["x.recipe.json", ...],
            "tables": ["t.workato_db_table.json"], "html_out": "<page path>", "md_out": "<RECIPES.md path>",
-           "code_url": "<github folder url>"}]}"""
+           "code_url": "<github folder url>",
+           "showcase": optional {"title", "intro", "items": [{"src": "<mp4 url>", "poster": "<jpg url>", "title", "caption"}]}}]}"""
 import glob
 import html
 import json
@@ -189,6 +190,13 @@ def page(b, x):
     </section>''')
     tables = "".join(f'<li><b>{e(t["name"])}</b>: {e(", ".join(t["columns"]))}</li>' for t in x["tables"])
     t = x["tally"]
+    sc = b.get("showcase")
+    show = ""
+    if sc and sc.get("items"):
+        tiles = "".join(f'''<figure><video src="{e(i["src"])}" poster="{e(i.get("poster", ""))}" autoplay muted loop playsinline preload="metadata"></video>
+        <figcaption><b>{e(i["title"])}</b>{e(i.get("caption", ""))}</figcaption></figure>''' for i in sc["items"])
+        show = (f'<h2>{e(sc.get("title", "What it makes"))}</h2>' + (f'<p class="lead">{e(sc["intro"])}</p>' if sc.get("intro") else "")
+                + f'<div class="showcase">{tiles}</div>')
     return f'''<!doctype html>
 <html lang="en-GB">
 <head>
@@ -200,7 +208,7 @@ def page(b, x):
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,800;1,9..144,500&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/workato/recipes.css?v=20261209">
+  <link rel="stylesheet" href="/workato/recipes.css?v=20261211">
 </head>
 <body>
   <div class="wrap">
@@ -219,6 +227,7 @@ def page(b, x):
     {"<h2>How the recipes connect</h2><ul class='flow'>" + flow + "</ul>" if flow else ""}
     {"".join(cards)}
     {"<h2>Data tables</h2><ul class='tables'>" + tables + "</ul>" if tables else ""}
+    {show}
     <footer><span>Personal builds and views of Alfred Churchill; not official Workato content. Fictional data only.</span>
       <b style="font-family:Fraunces,Georgia,serif;font-weight:800;font-size:20px;line-height:1;letter-spacing:-.01em;color:#f7f6ff">Workato</b></footer>
   </div>
