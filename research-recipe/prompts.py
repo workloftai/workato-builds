@@ -10,7 +10,7 @@ scope_is (one sentence, the question as asked),
 scope_is_not (one sentence, the nearest adjacent things we will NOT cover),
 purpose (one sentence: what the research is for and who reads it),
 rhea_questions (exactly 6 short questions without numbering for public sources: analyst, vendor docs, press, regulation, public customer stories),
-otto_asks (exactly 5 short asks without numbering for internal Workato sources: Slack, Gong, Highspot, Confluence, Google Docs; about positioning, customer examples, approved material, people to ask),
+otto_asks (exactly 5 short asks without numbering for internal Workato sources: Slack, Gong, Confluence, Google Docs; about positioning, customer examples, approved material, people to ask),
 plaud_terms (up to 6 short search terms built only from words in topic, audience and have; never invent customer, account or people names),
 dont_say_prompts (exactly 3 short risk areas to check, e.g. overlaps, roadmap, pricing, partner sensitivities),
 slug (kebab-case, 2 to 4 words).

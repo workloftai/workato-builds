@@ -3,7 +3,7 @@ import re
 
 OUTLINE = ["Summary: the answer in one line", "What changed (since our last version)", "Strongest stories and proof",
            "Be careful with (do not say)", "Gaps and could not verify", "Next steps"]
-SEARCH = "Search Slack, Gong, Highspot, Confluence and Google Docs/Slides."
+SEARCH = "Search Slack, Gong, Confluence and Google Docs/Slides."
 ITEM_RULE = "For every item give: the source with link and date, who to ask, and whether it is approved for external use or confidential."
 
 
