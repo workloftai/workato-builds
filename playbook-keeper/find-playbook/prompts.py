@@ -1,5 +1,5 @@
 # Gateway prompt. No apostrophes and no newlines (embedded in a Ruby single-quoted string).
-ROUTE = "demo-by-team"
+ROUTE = "alf-builds"   # own direct route, no silent fallback (12 Dec 2026; was demo-by-team)
 PARAMS = {"max_tokens": 500, "reasoning_effort": "low"}
 SYS = " ".join("""
 You route a task to a playbook. The user message is JSON with text (what Alf or Bob is about to work on) and playbooks

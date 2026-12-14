@@ -2,7 +2,7 @@
 
 Any recipe can fetch its playbook (one Google Doc per kind of work) before it runs: keyword match by formula, one AI call only when unclear, then a Drive export. Every job then logs one row to the Build Ledger: steps tagged workflow, AI or action, measured AI tokens and estimated tokens avoided.
 
-3 recipes, 20 steps: 1 AI, 3 formula/Python, 9 action, 7 control.
+3 recipes, 20 steps: 1 AI, 3 formula/Python, 9 action, 7 control (1 probabilistic, 19 deterministic).
 
 _Generated from the recipe JSON by `tools/docgen.py`._
 
