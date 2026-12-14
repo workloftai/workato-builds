@@ -1,5 +1,5 @@
 # Gateway prompt. No apostrophes and no newlines (embedded in a Ruby single-quoted string, G03).
-ROUTE = "demo-by-team"
+ROUTE = "alf-builds"   # own direct route, no silent fallback (12 Dec 2026; was demo-by-team)
 PARAMS = {"max_tokens": 2500, "reasoning_effort": "low"}
 SYS = " ".join("""
 You plan deep research on a work topic for Alfred, an AI account executive at Workato. The user message is JSON with topic

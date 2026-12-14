@@ -18,7 +18,7 @@ Research Recipe: POST /research-v1/plan {topic, audience, have, slug} reads the 
 **Starts as:** API endpoint `POST /research-v1/plan`
 **Input:** topic, audience, have, slug  
 **Output:** status, scope_line, otto_prompt, rhea_brief, plaud_terms, slug, report_outline, plan_json, error  
-**Connections:** API Platform, HTTP (Workato AI Gateway), Python, Recipe functions, google_drive
+**Connections:** API Platform, HTTP (Workato AI Gateway), Python, Recipe functions, google_drive (My Google Drive account)
 
 | # | Tag | Step | What it does |
 |---|---|---|---|
