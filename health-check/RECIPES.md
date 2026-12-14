@@ -13,7 +13,7 @@ _Generated from the recipe JSON by `tools/docgen.py`._
 
 ## Health | Run everything
 
-Health, Run everything (daily and on demand). Judges Bob's snapshot of every live Workato build (running, last job, connections, saved tests, open alerts, daily checks), records problems in health_issues and the day's line in health_daily. Emails Alf only when something new breaks. No AI.
+Health, Run everything (daily and on demand). Judges Bob's snapshot of every live Workato build (running, last job, connections, saved tests, connectors and feeds, open alerts, daily checks), records problems in health_issues and the day's line in health_daily. Emails Alf only when something new breaks. No AI.
 
 **Starts as:** API endpoint `POST /health-check-v1/run`
 **Input:** snapshot_json  
@@ -24,7 +24,7 @@ Health, Run everything (daily and on demand). Judges Bob's snapshot of every liv
 |---|---|---|---|
 | 1 | CONTROL | Monitor (try) | Monitor the whole check |
 | 2 | ACTION | &nbsp;&nbsp;Data table: read rows · health_issues | read data table health_issues (filtered in Python, G05) |
-| 3 | FORMULA | &nbsp;&nbsp;Python code | recipes, last jobs, connections, saved tests, open alerts, daily checks; new and cleared issues, email text, daily line (no model) |
+| 3 | FORMULA | &nbsp;&nbsp;Python code | recipes, last jobs, connections, saved tests, connectors, open alerts, daily checks; new and cleared issues, email text, daily line (no model) |
 | 4 | CONTROL | &nbsp;&nbsp;If | CONTROL: snapshot usable? (a formula) |
 | 5 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;For each | CONTROL: new issues only |
 | 6 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Data table: add row · health_issues | one row per NEW issue (status open) |

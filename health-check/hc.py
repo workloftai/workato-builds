@@ -2,9 +2,9 @@
 """Bob's client for Health | Run everything (Workato). Daily at 07:45 UTC via daily.sh (cron, bob-bg, bob-alert key health-check),
 and on demand (/health).
   hc.py snapshot            -> print the snapshot JSON the recipe checks
-  hc.py run [--check]       -> build the snapshot, POST /health-check-v1/run, print the issues and the daily line
-                               (--check: exit 1 if the job failed)
-  hc.py local               -> run the same checks locally (py/checks.py) without calling Workato
+  hc.py run [--check] [--no-alert] -> build the snapshot, POST /health-check-v1/run, print the issues and the daily line
+                               (--check: exit 1 if the job failed; then bob-alert fail|ok connectors unless --no-alert)
+  hc.py local               -> run the same checks locally (py/checks.py) without calling Workato or alerting
   hc.py tests [--build B]   -> run the saved qa.json tests only, print pass/fail
   hc.py issues              -> list rows in data table health_issues
 The snapshot is built here because only this box has the Developer API token, the build API keys, the qa.json files and Bob's alerts.
@@ -23,7 +23,8 @@ WORKATO = os.path.expanduser("~/workato")
 ALERTS = os.path.expanduser("~/.bob-alerts")
 SELF = "Health | Run everything"
 # Daily checks: both their silence (G40) and what they FOUND count. name -> how to read the last run and its result
-DAILY = {"Connector check": "connector", "Site Sync | Drift check": "site-sync", "Ships Health | Check": "ships-health",
+# Connector check folded in 14 Dec 2026: its probes are now the snapshot's "connectors" (connectors.py), judged by the recipe.
+DAILY = {"Site Sync | Drift check": "site-sync", "Ships Health | Check": "ships-health",
          "Agent sign-in check": "agent-auth"}
 # Services the recipes call out to (G16): a dead one fails every job that needs it, so check it directly
 SERVICES = json.load(open(os.path.join(HERE, "config.json"))).get("services", {})   # name -> health URL (local config)
@@ -110,7 +111,7 @@ def alerts():
     out = []
     for f in sorted(glob.glob(os.path.join(ALERTS, "*.json"))):
         key = os.path.basename(f)[:-5]
-        if key == "health-check":
+        if key in ("health-check", "connectors"):   # connectors: judged item by item from the snapshot, not as one alert
             continue
         st = json.load(open(f))
         out.append({"key": key, "since": st.get("first_fail", ""), "message": (st.get("msg") or st.get("message") or st.get("last_msg") or "")[:300]})
@@ -147,7 +148,30 @@ def snapshot():
               "lost_at": c.get("connection_lost_at"), "used_by": used.get(c["id"], [])} for c in cs]
     daily = [daily_check(name, kind, rs) for name, kind in DAILY.items()]
     return {"now": t.isoformat(timespec="seconds"), "expected": list(exp["recipes"]), "recipes": snap_recipes, "connections": conns,
-            "tests": run_tests(), "services": services(), "alerts": alerts(), "daily_checks": daily, "added_to_expected": [r["name"] for r in added]}
+            "tests": run_tests(), "services": services(), "connectors": connectors(), "alerts": alerts(), "daily_checks": daily, "added_to_expected": [r["name"] for r in added]}
+
+
+def connectors():
+    """MCP servers, Gmail/Google tokens, TRMNL panels + Strava feed, Claude usage feed (connectors.py, under envq for TRMNL_API_KEY)."""
+    r = subprocess.run([os.path.expanduser("~/.local/bin/envq"), "run", "--", "python3", os.path.join(HERE, "connectors.py"), "--json"],
+                       capture_output=True, text=True, timeout=180)
+    try:
+        return json.loads(r.stdout.strip().splitlines()[-1])
+    except Exception:
+        return [{"name": "connector probes", "ok": False, "detail": "no result: " + (r.stderr or r.stdout)[-200:]}]
+
+
+def connector_alert(snap, dry):
+    """Alf asked for a Telegram ping when a connector drops (6 Dec): bob-alert key connectors (board item + day 1 / day 3+ ping)."""
+    down = [f"{c['name']}: {c['detail']}" for c in snap.get("connectors") or [] if not c.get("ok")]
+    if dry:
+        print("bob-alert (dry run):", ("fail connectors " + "; ".join(down)) if down else "ok connectors")
+        return
+    bin_ = os.path.expanduser("~/.local/bin/bob-alert")
+    if down:
+        subprocess.run([bin_, "fail", "connectors", ("Connector(s) dropped: " + "; ".join(down))[:600]])
+    else:
+        subprocess.run([bin_, "ok", "connectors"], capture_output=True)
 
 
 def services():
@@ -176,13 +200,6 @@ def open_rows(table_file):
 
 def daily_check(name, kind, rs):
     """Last run time + what the check found (a list of problems, empty when it found nothing)."""
-    if kind == "connector":
-        # Re-run it (seconds, no cost; it keeps its own bob-alert in step), so a fix made since 07:00 counts
-        r = subprocess.run([os.path.expanduser("~/.local/bin/envq"), "run", "--", "python3", os.path.expanduser("~/connector-check/check.py")],
-                           capture_output=True, text=True, timeout=120)
-        line = next((l for l in reversed(r.stdout.splitlines()) if l[:2] == "20"), "")
-        found = [line.split("DROPPED:", 1)[1].strip()] if "DROPPED:" in line else ([] if line else ["no result line: " + (r.stderr or r.stdout)[-200:]])
-        return {"name": name, "last_run": line.split()[0] if line else None, "found": found, "source": "~/connector-check/check.py (re-run)"}
     if kind == "agent-auth":
         f = os.path.expanduser("~/ops/agent-auth-watch/state.json")
         if not os.path.exists(f):
@@ -227,8 +244,10 @@ if __name__ == "__main__":
     opt = lambda k: a[a.index(k) + 1] if k in a else None
     if cmd == "snapshot":
         print(json.dumps(snapshot(), indent=1))
-    elif cmd == "local":
-        show(*checks.evaluate(snapshot()))
+    elif cmd == "local":   # no Workato call, no alert (dry run)
+        snap = snapshot()
+        show(*checks.evaluate(snap))
+        connector_alert(snap, dry=True)
     elif cmd == "tests":
         for t in run_tests(opt("--build")):
             print(("PASS " if t["ok"] else "FAIL ") + f"{t['build']}/{t['case']}: {t['detail']}")
@@ -239,6 +258,7 @@ if __name__ == "__main__":
         if snap["added_to_expected"]:
             print("now watching:", ", ".join(snap["added_to_expected"]))
         show(json.loads(res.get("issues_json") or "[]"), res.get("health_line") or "")
+        connector_alert(snap, dry="--no-alert" in a)
         if "--check" in a and res.get("status") != "done":
             sys.exit(1)
     elif cmd == "issues":

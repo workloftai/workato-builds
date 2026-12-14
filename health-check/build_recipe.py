@@ -7,7 +7,8 @@ connections, re-runs each build's saved qa.json tests and reads Bob's open alert
   Health | Run everything (API, sync): POST /health-check-v1/run {snapshot_json}
       1 ACTION    read data table health_issues (filtered in Python, G05)
       2 WORKFLOW  Python (py/checks.py, the same code hc.py runs locally): live recipe stopped, its last job failed, a connection a live
-                  recipe uses is not authorised, a saved test failed, an open bob-alert, a daily check that has not run for 26 h
+                  recipe uses is not authorised, a saved test failed, a connector or feed down (MCP sign-ins, Google tokens,
+                  TRMNL panels + Strava feed, usage feed; added 14 Dec), an open bob-alert, a daily check that has not run for 26 h
                   -> new issues, cleared issues, email text, the daily line
       3 ACTION    foreach new issue: add row (open)    4 ACTION foreach cleared issue: update row (resolved)
       5 ACTION    add the daily line to health_daily
@@ -69,7 +70,7 @@ def py_step():
     out_schema = [BR.f("ok"), BR.f("error"), arr("new_issues", ISSUE), arr("resolved", ["record_id", "issue_key"]), BR.f("issues_count"),
                   BR.f("issues_json"), BR.f("has_new"), BR.f("subject"), BR.f("email_body"), BR.f("health_line"), BR.f("as_of"), BR.f("steps_json")]
     return {"number": 0, "keyword": "action", "provider": "py_eval", "name": "invoke_custom_py_code", "as": "checks",
-            "comment": "2 DETERMINISTIC: recipes, last jobs, connections, saved tests, open alerts, daily checks; new and cleared issues, email text, daily line (no model)",
+            "comment": "2 DETERMINISTIC: recipes, last jobs, connections, saved tests, connectors, open alerts, daily checks; new and cleared issues, email text, daily line (no model)",
             "input": {"name": "Checks", "code": open(os.path.join(HERE, "py", "checks.py")).read(),
                       "code_input": {"schema": json.dumps(in_schema), "data": inputs}, "code_output_schema_json": json.dumps(out_schema)},
             "extended_input_schema": [{"control_type": "form-schema-builder", "label": "Input fields", "name": "code_input",
@@ -181,7 +182,7 @@ def recipe():
     trig["block"] = [tryb]
     return {"name": NAME, "version": 1, "private": True, "concurrency": 1, "code": trig,
             "description": "Health, Run everything (daily and on demand). Judges Bob's snapshot of every live Workato build (running, last job, "
-                           "connections, saved tests, open alerts, daily checks), records problems in health_issues and the day's line in "
+                           "connections, saved tests, connectors and feeds, open alerts, daily checks), records problems in health_issues and the day's line in "
                            "health_daily. Emails Alf only when something new breaks. No AI. Source: ~/workato/health-check.",
             "config": [{"account_id": None, "keyword": "application", "provider": "workato_api_platform"},
                        {"keyword": "application", "name": "workato_db_table", "provider": "workato_db_table", "skip_validation": False, "account_id": None},

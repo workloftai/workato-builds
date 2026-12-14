@@ -13,6 +13,7 @@ FIX = {
     "service:down": "Restart it (render service: ~/workato/animate-story-poc/render-service/run.sh) and check its /health; every job that needs it fails until then.",
     "check:stale": "The daily check did not run: check its cron line and the bob-bg job log.",
     "check:found": "Another daily check found a problem: its own alert or email has the detail and the fix.",
+    "connector": "Bob owns the fix (board item [ALERT connectors]). Expired Google or MCP sign-in: Bob sends Alf a fresh consent link to tap on his phone. TRMNL Strava stuck: re-auth Strava + Force Refresh on the My Activity plugin. Usage feed stale: check ~/workloft-statusline/statusline.py.",
     "recipe:flaky": "It recovered, but failed several times in 24 h: read the failed jobs (wk recipes jobs <id>) before it fails for good.",
 }
 
@@ -58,6 +59,9 @@ def evaluate(snap):
     for sv in snap.get("services") or []:
         if not sv.get("ok"):
             add(f"service:down:{sv['name']}", "service:down", f"{sv['name']} is down", snap["now"], sv.get("detail", ""))
+    for c in snap.get("connectors") or []:   # Bob's connectors and feeds (MCP sign-ins, Google tokens, TRMNL, usage feed), 14 Dec
+        if not c.get("ok"):
+            add(f"connector:{c['name']}", "connector", f"Connector down: {c['name']}", snap["now"], c.get("detail", ""))
     for a in snap.get("alerts") or []:
         add(f"alert:{a['key']}", "alert", f"Open alert: {a['key']}", a.get("since"), a.get("message", ""))
     for ch in snap.get("daily_checks") or []:
@@ -72,10 +76,12 @@ def evaluate(snap):
     running = sum(1 for r in recipes if str(r["id"]) in expected and r.get("running"))
     conns = [c for c in snap.get("connections") or [] if c.get("used_by")]
     tests = snap.get("tests") or []
+    cons = snap.get("connectors") or []
     line = (f"Health {snap['now'][:10]}: {running}/{live} live recipes running, "
             f"{sum(1 for c in conns if c.get('status') == 'success')}/{len(conns)} connections OK, "
             f"{sum(1 for t in tests if t.get('ok'))}/{len(tests)} saved tests passed, "
             f"{sum(1 for x in snap.get('services') or [] if x.get('ok'))}/{len(snap.get('services') or [])} services up, "
+            f"{sum(1 for c in cons if c.get('ok'))}/{len(cons)} connectors OK, "
             f"{len(snap.get('alerts') or [])} open alerts, "
             f"{sum(1 for c in snap.get('daily_checks') or [] if not c.get('found'))}/{len(snap.get('daily_checks') or [])} daily checks clean"
             + (f". {len(issues)} issue(s)" if issues else ". All green"))
@@ -114,7 +120,7 @@ def main(input):
                 f"\n\n{len(new)} new since the last check, {len(resolved)} cleared.\n\n{line}")
     chars_in = len(input.get("snapshot_json") or "") + len(input.get("records_json") or "")
     steps = [{"n": 1, "name": "Read open issues", "role": "ACTION", "ai_prompt_tokens": 0, "ai_completion_tokens": 0},
-             {"n": 2, "name": "Health rules (recipes, jobs, connections, tests, alerts, daily checks)", "role": "WORKFLOW",
+             {"n": 2, "name": "Health rules (recipes, jobs, connections, tests, connectors, alerts, daily checks)", "role": "WORKFLOW",
               "ai_prompt_tokens": 0, "ai_completion_tokens": 0, "chars_in": chars_in, "chars_out": len(body) + len(line)},
              {"n": 3, "name": "Add new issues, resolve cleared ones, store the daily line", "role": "ACTION", "ai_prompt_tokens": 0,
               "ai_completion_tokens": 0}]
