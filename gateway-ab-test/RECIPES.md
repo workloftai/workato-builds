@@ -2,7 +2,7 @@
 
 Path B of the experiment: the recipe extracts IDs and amounts and applies the rules in Python, and asks the Model Gateway only for category, sentiment and the reply.
 
-1 recipes, 3 steps: 1 AI, 1 formula/Python, 1 action, 0 control.
+1 recipes, 3 steps: 1 AI, 1 formula/Python, 1 action, 0 control (1 probabilistic, 2 deterministic).
 
 _Generated from the recipe JSON by `tools/docgen.py`._
 
@@ -21,6 +21,6 @@ Gateway A/B test, path B. API Platform POST /triage. The Model Gateway does judg
 
 | # | Tag | Step | What it does |
 |---|---|---|---|
-| 1 | AI | HTTP request · Model Gateway /v1/chat/completions | ask the Model Gateway (route demo-by-team) for category, sentiment and the draft reply |
+| 1 | AI | HTTP request · Model Gateway /v1/chat/completions | ask the Model Gateway (route alf-builds) for category, sentiment and the draft reply |
 | 2 | FORMULA | Python code | regex order_id + refund_amount, apply priority/escalate rules, read token usage |
 | 3 | ACTION | Return HTTP response · 200 | Return all 7 triage fields + usage to the caller |

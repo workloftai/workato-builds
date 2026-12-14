@@ -1,5 +1,5 @@
 # Shared prompt text. No apostrophes (the recipe embeds these in Ruby single-quoted strings).
-ROUTE = "demo-by-team"
+ROUTE = "alf-builds"   # own direct route, no silent fallback (12 Dec 2026; was demo-by-team)
 PARAMS = {"max_tokens": 4000, "reasoning_effort": "low"}
 COMMON = (
     "You triage customer support tickets for Kestrel Outdoor, a UK outdoor-gear retailer. "
