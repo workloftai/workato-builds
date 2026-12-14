@@ -111,7 +111,7 @@ def alerts():
     out = []
     for f in sorted(glob.glob(os.path.join(ALERTS, "*.json"))):
         key = os.path.basename(f)[:-5]
-        if key in ("health-check", "connectors"):   # connectors: judged item by item from the snapshot, not as one alert
+        if key in ("health-check", "connectors", "keys"):   # connectors: judged item by item from the snapshot, not as one alert
             continue
         st = json.load(open(f))
         out.append({"key": key, "since": st.get("first_fail", ""), "message": (st.get("msg") or st.get("message") or st.get("last_msg") or "")[:300]})
@@ -148,7 +148,7 @@ def snapshot():
               "lost_at": c.get("connection_lost_at"), "used_by": used.get(c["id"], [])} for c in cs]
     daily = [daily_check(name, kind, rs) for name, kind in DAILY.items()]
     return {"now": t.isoformat(timespec="seconds"), "expected": list(exp["recipes"]), "recipes": snap_recipes, "connections": conns,
-            "tests": run_tests(), "services": services(), "connectors": connectors(), "alerts": alerts(), "daily_checks": daily, "added_to_expected": [r["name"] for r in added]}
+            "tests": run_tests(), "services": services(), "connectors": connectors(), **keys(), "alerts": alerts(), "daily_checks": daily, "added_to_expected": [r["name"] for r in added]}
 
 
 def connectors():
@@ -159,6 +159,31 @@ def connectors():
         return json.loads(r.stdout.strip().splitlines()[-1])
     except Exception:
         return [{"name": "connector probes", "ok": False, "detail": "no result: " + (r.stderr or r.stdout)[-200:]}]
+
+
+def keys():
+    """Key check (14 Dec, Alf: a key that runs out gets a fallback, not just a report): keys.py probes every model/API key once,
+    names the live jobs on a dead one and the first fallback that works today, and scans 24 h of logs. Keys stay on the box."""
+    r = subprocess.run(["python3", os.path.join(HERE, "keys.py"), "--json"], capture_output=True, text=True, timeout=400)
+    try:
+        return json.loads(r.stdout.strip().splitlines()[-1])
+    except Exception:
+        return {"keys": [{"name": "key probes", "ok": False, "status": "error", "detail": "no result: " + (r.stderr or r.stdout)[-200:],
+                          "jobs": [], "fallback": ""}], "log_hits": []}
+
+
+def keys_alert(snap, dry):
+    """Bob owns the switch (memory feedback-dead-key-find-fallback): board item via bob-alert key 'keys'."""
+    dead = [f"{k['name']} {k['status']} (jobs: {', '.join(k['jobs'][:6]) or 'none live'}; switch to {k['fallback']})"
+            for k in snap.get("keys") or [] if not k.get("ok")]
+    if dry:
+        print("bob-alert (dry run):", ("fail keys " + "; ".join(dead)) if dead else "ok keys")
+        return
+    bin_ = os.path.expanduser("~/.local/bin/bob-alert")
+    if dead:
+        subprocess.run([bin_, "fail", "keys", ("Key(s) dead, Bob switches the jobs: " + "; ".join(dead))[:600]])
+    else:
+        subprocess.run([bin_, "ok", "keys"], capture_output=True)
 
 
 def connector_alert(snap, dry):
@@ -247,7 +272,7 @@ if __name__ == "__main__":
     elif cmd == "local":   # no Workato call, no alert (dry run)
         snap = snapshot()
         show(*checks.evaluate(snap))
-        connector_alert(snap, dry=True)
+        connector_alert(snap, dry=True); keys_alert(snap, dry=True)
     elif cmd == "tests":
         for t in run_tests(opt("--build")):
             print(("PASS " if t["ok"] else "FAIL ") + f"{t['build']}/{t['case']}: {t['detail']}")
@@ -258,7 +283,7 @@ if __name__ == "__main__":
         if snap["added_to_expected"]:
             print("now watching:", ", ".join(snap["added_to_expected"]))
         show(json.loads(res.get("issues_json") or "[]"), res.get("health_line") or "")
-        connector_alert(snap, dry="--no-alert" in a)
+        connector_alert(snap, dry="--no-alert" in a); keys_alert(snap, dry="--no-alert" in a)
         if "--check" in a and res.get("status") != "done":
             sys.exit(1)
     elif cmd == "issues":
