@@ -57,7 +57,7 @@ PROOF_SYS = (
     "\"to\": \"corrected text\", \"why\": \"short reason\"}], \"questions\": [{\"text\": \"exact text\", \"suggestion\": \"\", "
     "\"why\": \"\"}], \"corrected_transcript\": \"full transcript with the fixes applied\"}"
 )
-ROUTE, MAX_TOKENS, EFFORT = "demo-by-team", 12000, "low"   # 8 Dec (Optimiser #6): medium let long stages pass 60 s, the route fell back to Haiku, which rejects reasoning_effort (400). Low for every stage (G31).
+ROUTE, MAX_TOKENS, EFFORT = "alf-builds", 12000, "low"   # 8 Dec (Optimiser #6): medium let long stages pass 60 s, the route fell back to Haiku, which rejects reasoning_effort (400). Low for every stage (G31).
 
 
 def main(input):
