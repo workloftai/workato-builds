@@ -2,7 +2,7 @@
 
 A recipe that plans recipes. Guidance rows from a data table, Python picks what applies, one AI call designs the blueprint, Python checks the plan.
 
-4 recipes, 26 steps: 2 AI, 8 formula/Python, 13 action, 3 control.
+4 recipes, 26 steps: 2 AI, 8 formula/Python, 13 action, 3 control (2 probabilistic, 24 deterministic).
 
 _Generated from the recipe JSON by `tools/docgen.py`._
 
