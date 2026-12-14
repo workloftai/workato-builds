@@ -1,5 +1,5 @@
 # System prompt for the gateway step. No apostrophes and no newlines (embedded in a Ruby single-quoted string).
-ROUTE = "demo-by-team"
+ROUTE = "alf-builds"   # own direct route, no silent fallback (12 Dec 2026; was demo-by-team)
 PARAMS = {"max_tokens": 6000, "reasoning_effort": "low"}
 SYS = " ".join("""
 You write LinkedIn carousels for Alfred Churchill, a Solutions Engineer at Workato, in his voice: plain British English,

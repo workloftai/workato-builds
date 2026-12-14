@@ -2,7 +2,7 @@
 
 Source text in, carousel PDF out. One AI call writes the slides; Python enforces the rules; a separate function renders the PDF; the final step returns it.
 
-4 recipes, 29 steps: 1 AI, 3 formula/Python, 14 action, 11 control.
+4 recipes, 29 steps: 1 AI, 3 formula/Python, 14 action, 11 control (1 probabilistic, 28 deterministic).
 
 _Generated from the recipe JSON by `tools/docgen.py`._
 
