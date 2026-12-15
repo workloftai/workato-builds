@@ -20,6 +20,7 @@ SCRIPT_RULES = (
     "Use only numbers from the context field impact (sourced studies) or clearly illustrative sums built from them (say 'roughly' and keep the sum simple). "
     "SIGN-OFF (hard rule): the very last line of the script ends with exactly: If you liked this one, give it a like, and I'll see you on the next one. It is spoken over the final scene; never plan a separate end-card slide for it. "
 )
+SIGNOFF_RULE = ("SIGN-OFF (hard rule): the very last line of the script ends with exactly: If you liked this one, give it a like, and I'll see you on the next one. It is spoken over the final scene; never plan a separate end-card slide for it. ")
 # Presentation mode (Alf, 9 Dec 2026, Berner talk track): context mode="presentation" = a live deck, not a video.
 PRESENT_RULES = (
     "Alfred presents a slide deck LIVE to a customer, with colleagues in the room. Write ONE beat per slide, in slide order: "
@@ -76,8 +77,11 @@ def main(input):
     stage = str(input.get("stage") or "script").lower()
     try:
         ctx = json.loads(input.get("context_json") or "") if input.get("context_json") else json.loads(row.get("context_json") or "{}")
-    except Exception:
-        ctx = {}
+    except Exception as e:
+        # 14 Dec 2026: a 10k-char context was cut by the data table's text limit, so revise silently ran with ctx = {} (no scope,
+        # no impact, no mode). Fail loudly instead: the fix is a shorter context.
+        raise ValueError(f"run context is unreadable ({len(str(row.get('context_json') or ''))} chars stored; keep context_json "
+                         f"under ~9,000 characters): {e}")
     ctx.setdefault("target_seconds", 210)
     text = str(input.get("input_text") or "")[:14000]
     if stage == "proof":
@@ -102,7 +106,7 @@ def main(input):
                   "Apply every one of Alfred's notes; change nothing else. " + SCRIPT_JSON)
         user = {"topic": ctx.get("topic", ""), "scope": ctx.get("scope", ""), "ui_labels": ctx.get("ui_labels", []),
                 "target_seconds": ctx["target_seconds"], "current_script": json.loads(row.get("script_json") or "{}"),
-                "alfred_notes": text}
+                "impact": ctx.get("impact", []), "wording_rules": ctx.get("wording_rules", []), "alfred_notes": text}
     elif ctx.get("mode") == "presentation":
         stage = "script"
         system = ("You write Alfred Churchill's spoken talk track for a live customer presentation of a slide deck. " + VOICE +
@@ -114,7 +118,13 @@ def main(input):
         system = ("You write the script of a Workato LinkedIn demo video for Alfred Churchill to record. " + VOICE +
                   SCRIPT_RULES + SCRIPT_JSON)
         user = {"topic": ctx.get("topic", ""), "scope": ctx.get("scope", ""), "ui_labels": ctx.get("ui_labels", []),
-                "story": ctx.get("story", ""), "stills": ctx.get("stills", []), "target_seconds": ctx["target_seconds"], "plaud": text}
+                "story": ctx.get("story", ""), "stills": ctx.get("stills", []), "target_seconds": ctx["target_seconds"], "plaud": text,
+                # 14 Dec 2026: these three never reached the model, so the IMPACT rule had no numbers to use ("no impact supplied")
+                "impact": ctx.get("impact", []), "wording_rules": ctx.get("wording_rules", []),
+                "facts_from_the_real_run": ctx.get("facts_from_the_real_run", [])}
+    if ctx.get("mode") == "direct" and stage in ("script", "revise"):
+        # direct mode (14 Dec 2026, partner video for Lars): a video sent straight to people, not a LinkedIn post: no like sign-off
+        system = system.replace(SIGNOFF_RULE, "NO SIGN-OFF: this video is sent directly to people, not posted; end on the close, never 'give it a like'. ")
     # proof: low effort (7 Dec). At medium the route's primary model passes 60 s and falls back to Haiku, which rejects reasoning_effort.
     body = {"model": ROUTE, "max_tokens": MAX_TOKENS, "reasoning_effort": EFFORT,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": json.dumps(user, ensure_ascii=False)}]}

@@ -112,10 +112,14 @@ def main(input):
     beats = [b for b in (ai.get("beats") or []) if isinstance(b, dict)]
     present = ctx.get("mode") == "presentation"   # live deck (9 Dec): no sign-off, no UI-label or dashboard-money checks
     SIGNOFF = "if you liked this one, give it a like, and i'll see you on the next one"
-    if beats and not present and SIGNOFF not in re.sub(r"[\u2018\u2019]", "'", str(beats[-1].get("line", ""))).lower():
+    direct = ctx.get("mode") == "direct"   # sent straight to people (14 Dec): the like sign-off must NOT be there
+    if beats and not present and not direct and SIGNOFF not in re.sub(r"[\u2018\u2019]", "'", str(beats[-1].get("line", ""))).lower():
         signoff_missing = True
     else:
         signoff_missing = False
+    if direct and any(SIGNOFF in re.sub(r"[\u2018\u2019]", "'", str(x.get("line", ""))).lower() for x in beats):
+        for x in beats:   # deterministic fix: strip the LinkedIn sign-off from a direct video
+            x["line"] = re.sub(r"\s*If you liked this one, give it a like, and I.ll see you on the next one\.?", "", str(x.get("line", ""))).strip()
     if not beats:
         out["checks"] = "FAILED: no beats in the script."
         return out

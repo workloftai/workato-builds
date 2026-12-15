@@ -87,7 +87,10 @@ cmd, t0 = sys.argv[1], time.time()
 if cmd == "start":
     ctx = json.load(open(sys.argv[2]))
     body = with_assets(ctx, text(sys.argv[3]))
-    r = post("/start", {"context_json": json.dumps(ctx, ensure_ascii=False), "input_text": body[:14000], "topic": ctx.get("topic", "")})
+    cj = json.dumps(ctx, ensure_ascii=False)
+    if len(cj) > 8500:   # 14 Dec 2026: the run row's text column cuts longer contexts, and later stages lose them
+        sys.exit(f"context is {len(cj)} chars; keep it under 8,500 (trim wording_rules / impact) so later stages can read it")
+    r = post("/start", {"context_json": cj, "input_text": body[:14000], "topic": ctx.get("topic", "")})
     wait(r["run_id"], t0)
 elif cmd == "next":
     r = post("/next", {"run_id": sys.argv[2], "stage": sys.argv[3], "input_text": text(sys.argv[4])[:14000]})
