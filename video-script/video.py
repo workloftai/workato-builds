@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Bob's client for the staged Video script recipe (Workato, Alf Builds). Each call waits for the stage and prints its output.
-  video.py start <context.json> <plaud.txt>          -> stage script (prints run_id, script, questions)
+  video.py start <context.json> <plaud.txt> [--facts-ok "why"]  -> FACT CHECK gate (factcheck.py), then stage script
       context mode "presentation" + deck_id: each image-only slide is looked up in the Asset Library first (al.py deck)
   video.py next <run_id> revise <notes.txt|"notes">  -> stage revise
   video.py next <run_id> post <transcript.txt>       -> stage post
@@ -86,6 +86,13 @@ def with_assets(ctx, body):
 cmd, t0 = sys.argv[1], time.time()
 if cmd == "start":
     ctx = json.load(open(sys.argv[2]))
+    # 15 Dec 2026 (Alf): research-phase FACT CHECK gate. Every claim sourced, dated, true for the send window. See factcheck.py.
+    from factcheck import check as fact_check
+    ferrs = fact_check(ctx)
+    if ferrs and "--facts-ok" not in sys.argv:
+        sys.exit("FACT CHECK failed, script not started:\n - " + "\n - ".join(ferrs) + "\nFix the context, or override: --facts-ok \"<reason>\"")
+    if ferrs:
+        print("FACT CHECK overridden (" + sys.argv[sys.argv.index("--facts-ok") + 1] + "):\n - " + "\n - ".join(ferrs))
     body = with_assets(ctx, text(sys.argv[3]))
     cj = json.dumps(ctx, ensure_ascii=False)
     if len(cj) > 8500:   # 14 Dec 2026: the run row's text column cuts longer contexts, and later stages lose them
