@@ -60,3 +60,9 @@ Nothing here contains keys, workspace IDs or customer data. If you spot somethin
 ## Licence
 
 MIT. Copy, fork, ignore. Your call.
+
+## Added 16 Dec 2026
+- `recipe-library/`: check what we already have, and who it's for, before making anything.
+- `deck-builder/`: a brief in, a deck out, to present or as a self-explanatory PDF.
+- `lib/ai_fallback.py`: wraps every Model Gateway call in a try/catch that falls back to Workato's built-in AI step, so jobs still finish.
+- `lib/mcp_sync.py`: one recipe-based MCP server per project, every API recipe a tool with a clean name and read-only / ask-first labels.
