@@ -17,11 +17,13 @@ sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, "py"))
 import checks, wkapi
 
 API = "https://apim.workato.com/<your-api-handle>/health-check-v1"
-FOLDER = json.load(open(os.path.join(HERE, "config.json")))["folder_id"]   # the build folder (local config, not published)
+_CFG = json.load(open(os.path.join(HERE, "config.json")))
+# the build folders/projects (local config, not published). 16 Dec: builds are moving from Alf Builds into one project per area
+FOLDERS = _CFG.get("folder_ids") or [_CFG["folder_id"]]
 EXPECTED = os.path.join(HERE, "expected.json")
 WORKATO = os.path.expanduser("~/workato")
 ALERTS = os.path.expanduser("~/.bob-alerts")
-SELF = "Health | Run everything"
+SELF = "Health | Run everything"   # also matched with the [CODE] TYPE | prefix (16 Dec)
 # Daily checks: both their silence (G40) and what they FOUND count. name -> how to read the last run and its result
 # Connector check folded in 14 Dec 2026: its probes are now the snapshot's "connectors" (connectors.py), judged by the recipe.
 DAILY = {"Site Sync | Drift check": "site-sync", "Ships Health | Check": "ships-health",
@@ -37,16 +39,19 @@ def now():
 
 
 def recipes():
-    out, page = [], 1
-    while True:
-        s, r = wkapi.call("GET", f"/api/recipes?folder_id={FOLDER}&per_page=100&page={page}")
-        if s != 200:
-            raise SystemExit(f"recipes list failed: {s} {str(r)[:200]}")
-        items = r.get("items", [])
-        out += [x for x in items if x.get("folder_id") == FOLDER]
-        if len(items) < 100:
-            return out
-        page += 1
+    out = []
+    for folder in FOLDERS:
+        page = 1
+        while True:
+            s, r = wkapi.call("GET", f"/api/recipes?folder_id={folder}&per_page=100&page={page}")
+            if s != 200:
+                raise SystemExit(f"recipes list failed: {s} {str(r)[:200]}")
+            items = r.get("items", [])
+            out += [x for x in items if x.get("folder_id") == folder]
+            if len(items) < 100:
+                break
+            page += 1
+    return out
 
 
 def last_job(rid, since):
@@ -122,7 +127,7 @@ def snapshot():
     t = now()
     rs = recipes()
     exp = json.load(open(EXPECTED)) if os.path.exists(EXPECTED) else {"recipes": {}}
-    added = [r for r in rs if r.get("running") and str(r["id"]) not in exp["recipes"] and r["name"] != SELF]
+    added = [r for r in rs if r.get("running") and str(r["id"]) not in exp["recipes"] and not r["name"].endswith(SELF)]
     for r in added:
         exp["recipes"][str(r["id"])] = {"name": r["name"], "added": t.date().isoformat()}
     if added or not os.path.exists(EXPECTED):
@@ -133,7 +138,7 @@ def snapshot():
     for rid in exp["recipes"]:
         r = by_id.get(rid)
         if not r:
-            snap_recipes.append({"id": rid, "name": exp["recipes"][rid]["name"] + " (deleted?)", "running": False, "stop_cause": "not found in Alf Builds"})
+            snap_recipes.append({"id": rid, "name": exp["recipes"][rid]["name"] + " (deleted?)", "running": False, "stop_cause": "not found in the build projects"})
             continue
         lj, n24 = last_job(rid, since)
         snap_recipes.append({"id": rid, "name": r["name"], "running": bool(r.get("running")), "stop_cause": r.get("stop_cause"),
@@ -234,7 +239,7 @@ def daily_check(name, kind, rs):
         # Freshness only: on 9 Dec it read "logged out" for all three boxes while Bob and Whitney were answering (they sign in through
         # service env, which `claude auth status` in an ssh shell can't see). Judge its result again once that check is fixed.
         return {"name": name, "last_run": mt, "found": [], "source": f + " (freshness only)"}
-    r = next((x for x in rs if x["name"] == name), {})
+    r = next((x for x in rs if x["name"] == name or x["name"].endswith("| " + name)), {})   # also after the [CODE] TYPE | rename
     rows = open_rows(ISSUE_TABLES[kind])
     found = ["could not read its issues table"] if rows is None else [x.get("issue") + (f" (since {x['since']})" if x.get("since") else "") for x in rows]
     # last_run_at on the recipe is NOT the last job for API-called recipes (10 Dec: stuck at 8 Dec while jobs ran daily), so use the newest job

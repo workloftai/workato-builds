@@ -8,10 +8,10 @@ _Generated from the recipe JSON by `tools/docgen.py`._
 
 ## How the recipes connect
 
-- `POST /health-check-v1/run` → **Health | Run everything** (request)
-- `Health | Run everything` → **Build Ledger | Log run** (async)
+- `POST /health-check-v1/run` → **[OPS] API | Health | Run everything** (request)
+- `[OPS] API | Health | Run everything` → **[CMN] RF | Build Ledger | Log run** (async)
 
-## Health | Run everything
+## [OPS] API | Health | Run everything
 
 Health, Run everything (daily and on demand). Judges Bob's snapshot of every live Workato build (running, last job, connections, saved tests, connectors and feeds, API keys, open alerts, daily checks), records problems in health_issues and the day's line in health_daily. Emails Alf only when something new breaks. No AI.
 
@@ -33,7 +33,7 @@ Health, Run everything (daily and on demand). Judges Bob's snapshot of every liv
 | 9 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Data table: add row · health_daily | store the daily health line |
 | 10 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;If | CONTROL: only email when something NEW is wrong |
 | 11 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Gmail: send_mail | email Alf what is broken (text built in Python, no AI) |
-| 12 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (async) · Build Ledger | Log run | log this job to the Build Ledger (async, one task) |
+| 12 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (async) · [CMN] RF | Build Ledger | Log run | log this job to the Build Ledger (async, one task) |
 | 13 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Return HTTP response · 200 | Return the issues and the health line |
 | 14 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Else |  |
 | 15 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Return HTTP response · 200 | Bad snapshot: say why |

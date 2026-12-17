@@ -21,11 +21,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.expanduser("~/workato/call-followup"))
 import build_recipes as BR
 DEV = os.path.expanduser("~/workato/wk-dev")
-OUT = os.path.join(DEV, "Alf Builds")
+OUT = os.path.join(DEV, "Operations")
 T = "receive_snapshot"
-NAME, FILE = "Health | Run everything", "health_run_everything.recipe.json"
+NAME, FILE = "[OPS] API | Health | Run everything", "ops_api_health_run_everything.recipe.json"
 GMAIL_CONN = {"folder": "New project", "name": "My Gmail account", "zip_name": "New project/my_gmail_account.connection.json"}
-LEDGER = {"zip_name": "build_ledger_log_run.recipe.json", "name": "Build Ledger | Log run", "folder": ""}
+LEDGER = {"zip_name": "Common/cmn_rf_build_ledger_log_run.recipe.json", "name": "[CMN] RF | Build Ledger | Log run", "folder": "Common", "folder_full_path": "Home/Common"}
 LEDGER_PARAMS = ["build", "recipe_name", "job_ref", "started_at", "duration_ms", "steps_json"]
 TABLE = {"zip_name": "health_issues.workato_db_table.json", "name": "health_issues", "folder": ""}
 HTABLE = {"zip_name": "health_daily.workato_db_table.json", "name": "health_daily", "folder": ""}
@@ -195,9 +195,9 @@ def recipe():
 if __name__ == "__main__":
     w = lambda n, o: json.dump(o, open(os.path.join(OUT, n), "w"), indent=2)
     w(FILE, recipe())
-    w("health_check_api.api_group.json", {"description": "Bob: daily and on-demand health check of every live Workato build", "handle": "health-check-v1", "name": "Health Check API",
+    w("ops_api_health_check.api_group.json", {"description": "Bob: daily and on-demand health check of every live Workato build", "handle": "health-check-v1", "name": "[OPS] API | Health Check",
                                           "soap": False, "soap_config": None, "use_prefix": True, "version": "1.0"})
-    w("run_health_check.api_endpoint.json", {"api_group_id": {"folder": "", "name": "Health Check API", "zip_name": "health_check_api.api_group.json"},
+    w("run_health_check.api_endpoint.json", {"api_group_id": {"folder": "", "name": "[OPS] API | Health Check", "zip_name": "ops_api_health_check.api_group.json"},
                                                "legacy": False, "method": "POST", "name": "Run health check", "path": "run",
                                             "recipe_id": {"folder": "", "name": NAME, "zip_name": FILE}, "validate_request": False})
     print("written", FILE)
