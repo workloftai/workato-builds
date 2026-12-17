@@ -1,6 +1,6 @@
 import json
 
-# Discovery Dojo, recipe 1 step 7, DETERMINISTIC: one answer for the caller from whichever step stopped the run.
+# Disco Dojo, recipe 1 step 7, DETERMINISTIC: one answer for the caller from whichever step stopped the run.
 
 
 def main(input):
@@ -22,4 +22,6 @@ def main(input):
     if vps.get("status") != "ok":
         return {"status": "failed", "error": "voice agent not updated: " + str(vps.get("error") or "no answer from the VPS")[:300],
                 "talk_url": ""}
-    return {"status": "ok", "error": "", "talk_url": str(vps.get("talk_url") or "")}
+    # 17 Dec v2: the call pack (brief, prep, call map, notes in Alf's large format) is rendered on the VPS and sent to `chat`
+    pack = json.dumps({"prospect_id": input.get("prospect_id") or "", "chat": str(input.get("chat") or "").strip()})
+    return {"status": "ok", "error": "", "talk_url": str(vps.get("talk_url") or ""), "pack_body_json": pack}

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""One-off setup for Discovery Dojo (17 Dec 2026). Idempotent; state in setup_state.json.
+"""One-off setup for Disco Dojo (17 Dec 2026). Idempotent; state in setup_state.json.
 
   1 Workato project "Dojo" (added to the daily Health check), data tables dojo_rubric, dojo_prospects, dojo_sessions (G19)
   2 seed dojo_rubric from ~/workato/DISCOVERY-QUESTIONS.md house style (rules only: the bank names real accounts, so it stays out)
-  3 the ONE ElevenLabs agent "Discovery Dojo prospect" (public, no auth, so the talk-to link works; 20 min max)
+  3 the ONE ElevenLabs agent "Disco Dojo prospect" (public, no auth, so the talk-to link works; 20 min max)
   4 the workspace post-call webhook -> Workato webhook suffix dojo_call with ?s=<secret> (G116: Workato drops the HMAC header),
     attached to the agent for transcript events
 
@@ -62,7 +62,9 @@ TABLES = {"dojo_rubric": S("key", "rule", "good_looks_like", "position"),
                               "prospect_json", "talk_url", "status", "job_id"),
           "dojo_sessions": S("conversation_id", "created", "prospect_id", "company", "duration_secs", "metrics_json", "scores_json",
                              "overall", "pains_uncovered", "fixes", "best_quote", "worst_quote", "scorecard", "transcript", "chat",
-                             "ai_path", "job_id")}
+                             "ai_path", "job_id"),
+          # 17 Dec: state for [GW] SCH | Model Gateway watch (one row = the day the gateway came back; then the watch goes quiet)
+          "gateway_watch": S("back_at", "status_code", "job_id")}
 for name, schema in TABLES.items():
     if name in st:
         continue
@@ -104,7 +106,7 @@ if not st.get("rubric_seeded"):
 
 # 3 the agent
 if "agent_id" not in st:
-    body = {"name": "Discovery Dojo prospect",
+    body = {"name": "Disco Dojo prospect",
             "conversation_config": {
                 "agent": {"prompt": {"prompt": "You are a busy IT leader taking a short discovery call from a software seller. "
                                                "Stay in role. Answer briefly. This placeholder is replaced before each session."},
@@ -120,7 +122,7 @@ if "agent_id" not in st:
 
 # 4 the post-call webhook
 if "webhook_id" not in st:
-    s, r = xi("POST", "/v1/workspace/webhooks", {"settings": {"auth_type": "hmac", "name": "Discovery Dojo -> Workato", "webhook_url": WEBHOOK}})
+    s, r = xi("POST", "/v1/workspace/webhooks", {"settings": {"auth_type": "hmac", "name": "Disco Dojo -> Workato", "webhook_url": WEBHOOK}})
     assert s < 300, (s, r)
     st["webhook_id"] = r.get("webhook_id") or r.get("id"); save(); print("webhook", st["webhook_id"], "keys:", sorted(r))
 if not st.get("webhook_attached"):

@@ -1,13 +1,19 @@
 import json
 import re
 
-# Discovery Dojo, recipe 2 step 6, DETERMINISTIC: parse the coach's JSON (G02/G10), keep only quotes that really appear in the
+# Disco Dojo, recipe 2 step 6, DETERMINISTIC: parse the coach's JSON (G02/G10), keep only quotes that really appear in the
 # transcript, clamp the scores, work out the overall score, and write the Telegram scorecard + the notify body + Build Ledger steps.
 NAMES = {"short_open": "Short, open questions", "where_before_how": "Where before how",
          "conversation_not_survey": "Conversation, not survey", "confirm_then_open": "Confirm, then open",
          "one_then_silence": "One question, then silence", "pain_before_product": "Pain before product",
          "listen_and_play_back": "Listen and play it back", "use_their_facts": "Use their facts", "bridge": "Bridge into the demo",
-         "honest_numbers": "Honest numbers"}
+         "honest_numbers": "Honest numbers", "indirect_not_blunt": "Indirect, never blunt"}
+GATE_MARK = {"pass": "✅", "partial": "🟡", "miss": "❌"}
+GATE_PTS = {"pass": 100, "partial": 50, "miss": 0}
+PITCH = ["gate_business_pain", "gate_quantified", "gate_desired_state", "gate_requirements", "gate_mantra"]
+CONTEXT_NAMES = {"mandate": "Mandate", "team": "Team", "reports_to": "Who they take it to", "decision_history": "Last big decision",
+                 "budget_path": "Budget path", "others_who_care": "Who else cares", "why_now": "Why now",
+                 "tried_before": "What they tried"}
 
 
 def _json(text):
@@ -55,7 +61,18 @@ def main(input):
                     pass
         if len(scores) < 5:
             raise ValueError("the coach scored fewer than 5 rules")
-        overall = round(sum(scores.values()) / len(scores))
+        m = json.loads(input.get("metrics_json") or "{}")
+        # call-map gates (17 Dec v2): pass / partial / miss, in call order; evidence quotes must be real SELLER words
+        glist = [g for g in (m.get("_gates") or []) if isinstance(g, list) and len(g) == 2]
+        graw = c.get("gates") if isinstance(c.get("gates"), dict) else {}
+        gates = {k: (str(graw.get(k) or "miss").strip().lower() if str(graw.get(k) or "").strip().lower() in GATE_PTS else "miss")
+                 for k, _ in glist}
+        gev = c.get("gate_evidence") if isinstance(c.get("gate_evidence"), dict) else {}
+        rule_score = round(sum(scores.values()) / len(scores))
+        gate_score = round(sum(GATE_PTS[v] for v in gates.values()) / len(gates)) if gates else None
+        overall = round((rule_score + gate_score) / 2) if gate_score is not None else rule_score
+        ctx_keys = [k for k in CONTEXT_NAMES if k in (m.get("_context") or [])]
+        ctx_got = {str(x) for x in (c.get("context_uncovered") or [])} & set(ctx_keys)
         pains = json.loads(input.get("pains_json") or "[]")
         got = sorted({int(x) for x in (c.get("pains_uncovered") or []) if str(x).isdigit() and 1 <= int(x) <= len(pains)})
         best, worst = c.get("best_moment") or {}, c.get("worst_moment") or {}
@@ -66,12 +83,12 @@ def main(input):
             if not isinstance(fx, dict) or not fx.get("try"):
                 continue
             was = _clean(fx.get("instead_of")) if real(fx.get("instead_of")) else ""
-            fixes.append({"rule": NAMES.get(fx.get("rule"), ""), "instead_of": was, "try": _clean(fx["try"])[:240]})
-        m = json.loads(input.get("metrics_json") or "{}")
-        lines = [f"🥋 Discovery Dojo scorecard",
+            fixes.append({"rule": NAMES.get(fx.get("rule"), dict(glist).get(fx.get("rule"), "")), "instead_of": was, "try": _clean(fx["try"])[:240]})
+        lines = [f"🥋 Disco Dojo scorecard",
                  f"{input.get('persona') or 'Prospect'}, {input.get('company') or ''}",
                  "",
                  f"Overall: {overall}/100. Pains uncovered: {len(got)} of {len(pains)}. Call length: {m.get('duration', '?')}.",
+                 f"Buyer: {'executive (short point of view, about 4 sharp questions)' if m.get('level') == 'executive' else 'practitioner (go deep)'}",
                  "",
                  "The numbers (counted, not judged)",
                  f"- You talked {m.get('talk_ratio_time', '?')}% of the time (aim for under 40%)",
@@ -80,7 +97,24 @@ def main(input):
                  f"- First product mention: " + (f"{m['first_product_mention']['at']}" if m.get("first_product_mention") else "never"),
                  f"- Longest monologue: {m.get('longest_monologue_words', 0)} words",
                  "",
-                 "Per rule, weakest first"]
+                 ]
+        if gates:
+            passed = sum(v == "pass" for v in gates.values())
+            pitch = [k for k in PITCH if k in gates]
+            ready = sum(gates[k] == "pass" for k in pitch)
+            lines += [f"The call map: {passed} of {len(gates)} gates passed (gates score {gate_score}, house rules {rule_score})"]
+            for k, label in glist:
+                ev = _clean(gev.get(k)) if gates[k] != "miss" and real(gev.get(k)) else ""
+                lines.append(f"{GATE_MARK[gates[k]]} {label}" + (f": \"{ev[:90]}\"" if ev else ""))
+            if pitch:
+                lines += ["", f"Earned the screen? {ready} of {len(pitch)} ready-to-pitch checks"
+                          + (" ✅" if ready == len(pitch) else " (3 or fewer: keep diagnosing or book another meeting)" if ready <= 3 else "")]
+            lines.append("")
+        if ctx_keys:
+            lines.append("What you learned about them: " + ", ".join(
+                f"{'✅' if k in ctx_got else '❌'} {CONTEXT_NAMES.get(k, k)}" for k in ctx_keys))
+            lines.append("")
+        lines.append("House rules, weakest first")
         for k, v in sorted(scores.items(), key=lambda kv: kv[1]):
             lines.append(f"- {NAMES[k]}: {v}")
         if bq:
@@ -97,11 +131,11 @@ def main(input):
         if c.get("summary"):
             lines += ["", _clean(c["summary"])]
         card = "\n".join(l for l in lines if l is not None)[:3900]
-        out.update(ok="yes", scores_json=json.dumps(scores), overall=str(overall), pains_uncovered=f"{len(got)}/{len(pains)}",
+        out.update(ok="yes", scores_json=json.dumps({**scores, **{k: GATE_PTS[v] for k, v in gates.items()}}), overall=str(overall), pains_uncovered=f"{len(got)}/{len(pains)}",
                    fixes=json.dumps(fixes), best_quote=bq, worst_quote=wq, scorecard=card)
     except Exception as e:
         out["error"] = f"scoring failed: {e}"[:300]
-        out["scorecard"] = ("🥋 Discovery Dojo: I got your call but couldn't score it this time (" + out["error"] + "). "
+        out["scorecard"] = ("🥋 Disco Dojo: I got your call but couldn't score it this time (" + out["error"] + "). "
                             "The counts: " + str(input.get("metrics_text") or ""))[:3900]
     out["notify_body_json"] = json.dumps({"chat_id": input.get("chat") or "", "text": out["scorecard"]})
     out["steps_json"] = json.dumps([

@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Discovery Dojo (17 Dec 2026, Alf: "let's make this a sales tool built by you and workato recipes"). Blueprint: Recipe Recipe run
+"""Disco Dojo (17 Dec 2026, Alf: "let's make this a sales tool built by you and workato recipes"). Blueprint: Recipe Recipe run
 ~/workato/recipe-recipe/runs/20261217-091240-discovery-dojo-*.json; design agreed on Telegram (31771). Project Dojo, four recipes:
 
-[DJ] API | Dojo | New prospect   POST /prospect {product, industry, difficulty, language?} (sync, ~5-15 s)
+[DJ] API | Disco Dojo | New prospect   POST /prospect {product, industry, difficulty, language?} (sync, ~5-15 s)
   1 Python (deterministic): check the request, build the ONE persona request (public product context only, fictional company)
   2 IF ok: 3 HTTP -> Model Gateway (JUDGEMENT: invent the prospect; AI by Workato fallback, lib/ai_fallback.py)
            4 Python: parse + validate the persona, write the voice agent's prompt and the 3-line brief (rules fixed in code)
-           5 IF persona ok: 6 call [DJ] LF | Dojo | VPS call -> render service /dojo/agent (PATCH the ElevenLabs agent)
+           5 IF persona ok: 6 call [DJ] LF | Disco Dojo | VPS call -> render service /dojo/agent (PATCH the ElevenLabs agent)
            7 Build Ledger
   8 Python: one answer from whichever step stopped   9 IF ready: add the prospect to dojo_prospects   10 return
-[DJ] WH | Dojo | Score call   ElevenLabs post-call webhook (workspace webhook, ?s=<secret>, G116)
+[DJ] WH | Disco Dojo | Score call   ElevenLabs post-call webhook (workspace webhook, ?s=<secret>, G116)
   1-2 read dojo_rubric + dojo_prospects   3 Python: guard, pick the prospect, count everything with one right answer
   4 IF allowed: 5 HTTP -> Model Gateway (JUDGEMENT: score against the house rules)   6 Python: keep only real quotes, scorecard
                 7 add to dojo_sessions   8 call VPS /dojo/notify (Telegram; chat 1 = test, G119)   9 Build Ledger
-[DJ] SCH | Dojo | Weekly progress   Fridays 17:00 UK: read dojo_sessions, Python trend per rule, IF any: Telegram. No AI.
-[DJ] LF | Dojo | VPS call   recipe function: POST render service <path> with a JSON body (G15: the one connection that reaches the
+[DJ] SCH | Disco Dojo | Weekly progress   Fridays 17:00 UK: read dojo_sessions, Python trend per rule, IF any: Telegram. No AI.
+[DJ] LF | Disco Dojo | VPS call   recipe function: POST render service <path> with a JSON body (G15: the one connection that reaches the
   VPS; the ElevenLabs key and Bob's bot token stay on the VPS, never in Workato).
 
 Secrets: the webhook secret comes from ~/workato/discovery-dojo/.env (run under envq). Writes into ~/workato/wk-dev/Dojo/."""
@@ -34,11 +34,12 @@ OUT = os.path.join(DEV, "Dojo")
 ST = json.load(open(os.path.join(HERE, "setup_state.json")))
 SECRET = os.environ.get("DOJO_WEBHOOK_SECRET") or sys.exit("run under envq: DOJO_WEBHOOK_SECRET missing")
 ALF = "<your-telegram-chat-id>"
-PROSPECT = ("[DJ] API | Dojo | New prospect", "dj_api_dojo_new_prospect.recipe.json")
-SCORE = ("[DJ] WH | Dojo | Score call", "dj_wh_dojo_score_call.recipe.json")
-WEEKLY = ("[DJ] SCH | Dojo | Weekly progress", "dj_sch_dojo_weekly_progress.recipe.json")
-VPS = ("[DJ] LF | Dojo | VPS call", "dj_lf_dojo_vps_call.recipe.json")
+PROSPECT = ("[DJ] API | Disco Dojo | New prospect", "dj_api_dojo_new_prospect.recipe.json")
+SCORE = ("[DJ] WH | Disco Dojo | Score call", "dj_wh_dojo_score_call.recipe.json")
+WEEKLY = ("[DJ] SCH | Disco Dojo | Weekly progress", "dj_sch_dojo_weekly_progress.recipe.json")
+VPS = ("[DJ] LF | Disco Dojo | VPS call", "dj_lf_dojo_vps_call.recipe.json")
 GROUP = ("[DJ] API | Dojo", "dj_api_dojo.api_group.json")
+GWATCH = ("[GW] SCH | Model Gateway watch", "gw_sch_model_gateway_watch.recipe.json")
 RS_CONN = {"folder": "Animate story POC", "name": "Render service", "zip_name": "Animate story POC/render_service.connection.json"}
 GW_CONN = {"folder": "AGW", "name": "Workato AI Gateway", "zip_name": "AGW/workato_ai_gateway.connection.json"}
 PROSPECT_OUT = ["status", "prospect_id", "company", "persona", "brief", "talk_url", "error"]
@@ -159,7 +160,7 @@ def stop(alias, reason_formula, comment):
             "extended_output_schema": [], "visible_config_fields": ["stop_with_error", "stop_reason"]}
 
 
-# ---------------------------------------------------------------- [DJ] LF | Dojo | VPS call
+# ---------------------------------------------------------------- [DJ] LF | Disco Dojo | VPS call
 def vps_recipe():
     params = [f("path", "Path", optional=False), f("body_json", "Body JSON", optional=False)]
     result = [f("status", optional=False), f("result_json"), f("error")]
@@ -197,14 +198,14 @@ def vps_recipe():
                                                                     "properties": [dict(p) for p in params]}],
             "block": [tryb]}
     number(trig)
-    return {"name": VPS[0], "description": "Calls the render service on the VPS for Discovery Dojo: /dojo/agent loads a persona into "
+    return {"name": VPS[0], "description": "Calls the render service on the VPS for Disco Dojo: /dojo/agent loads a persona into "
             "the ElevenLabs voice agent, /dojo/notify sends Alf a Telegram message. Keys stay on the VPS.", "version": 1,
             "private": True, "concurrency": 2, "code": trig,
             "config": [{"account_id": None, "keyword": "application", "provider": "workato_recipe_function", "skip_validation": False},
                        {"account_id": RS_CONN, "keyword": "application", "provider": "rest", "skip_validation": False}]}
 
 
-# ---------------------------------------------------------------- [DJ] API | Dojo | New prospect
+# ---------------------------------------------------------------- [DJ] API | Disco Dojo | New prospect
 def prospect_recipe():
     rq = lambda k: "#{" + dp("workato_api_platform", "receive_request", "request", k) + "}"
     trig = BR.api_trigger("receive_request",
@@ -212,7 +213,8 @@ def prospect_recipe():
                             "label": k.capitalize(), "hint": h} for k, h in
                            (("product", "enterprise mcp, model gateway, ai control plane or agent studio (mcp, gateway, genie work too)"),
                             ("industry", "e.g. manufacturing, retail, logistics"), ("difficulty", "easy, medium or hard"),
-                            ("language", "en (de and sv later)"))],
+                            ("language", "en (de and sv later)"),
+                            ("chat", "Telegram chat id to send the call pack PDF to (empty = render only, 1 = test)"))],
                           [{"name": "ok", "http_status_code": "200",
                             "body_schema": json.dumps([{"name": k, "type": "string", "optional": k != "status", "control_type": "text"}
                                                        for k in PROSPECT_OUT])}],
@@ -238,15 +240,19 @@ def prospect_recipe():
     ok = if_eq("if_ok", py("prep", "ok"), "yes", "2 CONTROL: a valid request goes on to the model", [gw, fin, has_persona, lg])
     resp = py_step("respond", "8 DETERMINISTIC: one answer from whichever step stopped the run", "prospect_respond.py",
                    {"prep_ok": py("prep", "ok"), "prep_error": py("prep", "error"), "fin_ok": fo("ok"), "fin_error": fo("error"),
-                    "vps_result_json": "=" + dp("workato_recipe_function", "load_agent", "result") + ".to_json"},
-                   ["status", "error", "talk_url"])
+                    "vps_result_json": "=" + dp("workato_recipe_function", "load_agent", "result") + ".to_json",
+                    "prospect_id": py("prep", "prospect_id"), "chat": rq("chat")},
+                   ["status", "error", "talk_url", "pack_body_json"])
     store = if_eq("if_ready", py("respond", "status"), "ok", "9 CONTROL: store only a prospect the agent really took",
                   [add_record("store_prospect", "dojo_prospects",
                               {"prospect_id": py("prep", "prospect_id"), "created": py("prep", "created"), "product": py("prep", "product"),
                                "industry": py("prep", "industry"), "difficulty": py("prep", "difficulty"), "company": fo("company"),
                                "persona": fo("persona"), "brief": fo("brief"), "prospect_json": fo("prospect_json"),
                                "talk_url": py("respond", "talk_url"), "status": "ready", "job_id": JOB},
-                              "9a ACTION: add the prospect to dojo_prospects (the scorer reads the newest ready one)")])
+                              "9a ACTION: add the prospect to dojo_prospects (the scorer reads the newest ready one)"),
+                   call_vps("send_pack", "/dojo/pack", py("respond", "pack_body_json"),
+                            "9b ACTION: render the call pack PDF on the VPS (Alf's large-type format, locked in code) and send it "
+                            "to the chat; returns at once, the PDF follows in ~15 s")])
     ret = BR.api_return(0, "200", "ok", PROSPECT_OUT,
                         {"status": py("respond", "status"), "prospect_id": py("prep", "prospect_id"), "company": fo("company"),
                          "persona": fo("persona"), "brief": fo("brief"), "talk_url": py("respond", "talk_url"),
@@ -267,7 +273,7 @@ def prospect_recipe():
     trig["block"] = [tryb]
     number(trig)
     return {"name": PROSPECT[0], "private": True, "concurrency": 1, "version": 1,
-            "description": "Discovery Dojo: POST /prospect {product, industry, difficulty}. One AI call invents a fictional prospect; Python "
+            "description": "Disco Dojo: POST /prospect {product, industry, difficulty}. One AI call invents a fictional prospect; Python "
                            "fixes the persona's behaviour rules and loads it into the ElevenLabs voice agent; returns the brief and the "
                            "talk link. Source: ~/workato/discovery-dojo.",
             "code": trig,
@@ -278,7 +284,7 @@ def prospect_recipe():
                        ledger.FN_CONFIG]}
 
 
-# ---------------------------------------------------------------- [DJ] WH | Dojo | Score call
+# ---------------------------------------------------------------- [DJ] WH | Disco Dojo | Score call
 def webhook_trigger():
     turn = {"name": "transcript", "type": "array", "of": "object", "optional": True, "label": "Transcript", "properties": [
         {"name": "role", "type": "string", "optional": True, "control_type": "text", "label": "Role"},
@@ -346,7 +352,7 @@ def score_recipe():
                         "company": p("company"), "duration_secs": p("duration"), "metrics_json": p("metrics_json"),
                         "scores_json": fo("scores_json"), "overall": fo("overall"), "pains_uncovered": fo("pains_uncovered"),
                         "fixes": fo("fixes"), "best_quote": fo("best_quote"), "worst_quote": fo("worst_quote"),
-                        "scorecard": fo("scorecard"), "transcript": "=" + dp("py_eval", "prep", "output", "transcript_text") + "[0, 60000]",
+                        "scorecard": fo("scorecard"), "transcript": "=" + dp("py_eval", "prep", "output", "transcript_text") + "[0, 9900]",   # data table text max 10,000 (G: 17 Dec, a 19-min call failed the store)
                         "chat": p("chat"), "job_id": JOB},
                        "7 ACTION: store the session in dojo_sessions (metrics, scores, fixes, transcript)")
     notify = call_vps("send_scorecard", "/dojo/notify", fo("notify_body_json"),
@@ -354,12 +360,12 @@ def score_recipe():
     lg = ledger.ledger_step("discovery-dojo", SCORE[0], fo("steps_json"), "dj-s-log-to-ledger",
                             "9 ACTION: log this job to the Build Ledger (async)")
     gate = if_eq("if_allowed", p("allowed"), "yes", "4 CONTROL: only a real transcript from our agent, with the secret, gets scored",
-                 [gw, fin, store, notify, lg])
+                 [gw, fin, notify, store, lg])   # notify BEFORE store: Alf gets his scorecard even if the store fails
     trig = webhook_trigger()
     trig["block"] = [rr, rp, prep, gate]
     number(trig)
     return {"name": SCORE[0], "private": True, "concurrency": 1, "version": 1,
-            "description": "Discovery Dojo: ElevenLabs post-call webhook in. Python counts what has one right answer (talk ratio, "
+            "description": "Disco Dojo: ElevenLabs post-call webhook in. Python counts what has one right answer (talk ratio, "
                            "questions, stacking, first product mention); one AI call scores the call against Alf's house-style rules; "
                            "Python checks the quotes and sends the scorecard on Telegram. Source: ~/workato/discovery-dojo.",
             "code": trig,
@@ -370,7 +376,7 @@ def score_recipe():
                        ledger.FN_CONFIG]}
 
 
-# ---------------------------------------------------------------- [DJ] SCH | Dojo | Weekly progress
+# ---------------------------------------------------------------- [DJ] SCH | Disco Dojo | Weekly progress
 def weekly_recipe():
     ref = json.load(open(os.path.join(DEV, "Operations", "ops_rec_dock_quiet_hours.recipe.json")))["code"]
     trig = {k: copy.deepcopy(v) for k, v in ref.items() if k != "block"}
@@ -389,11 +395,55 @@ def weekly_recipe():
     trig["block"] = [rs, wk, gate]
     number(trig)
     return {"name": WEEKLY[0], "private": True, "concurrency": 1, "version": 1,
-            "description": "Discovery Dojo: Fridays 17:00 UK, a plain-text trend per house rule from dojo_sessions to Telegram. No AI.",
+            "description": "Disco Dojo: Fridays 17:00 UK, a plain-text trend per house rule from dojo_sessions to Telegram. No AI.",
             "code": trig,
             "config": [{"account_id": None, "keyword": "application", "provider": "clock", "skip_validation": False},
                        {"account_id": None, "keyword": "application", "provider": "py_eval"},
                        {"keyword": "application", "name": "workato_db_table", "provider": "workato_db_table", "skip_validation": False, "account_id": None},
+                       ledger.FN_CONFIG]}
+
+
+def gateway_watch_recipe():
+    """17 Dec 2026 (Alf: 'stop asking me about this, just check it every 24 hours until it's back'). Lives in the Dojo project to
+    reuse its VPS call function and Bob's bot; it watches the gateway for every build. NOT wrapped by ai_fallback: the probe must
+    see the real answer. Blueprint: recipe-recipe/runs/20261217-114052-daily-model-gateway-status-check-once-ev.json"""
+    ref = json.load(open(os.path.join(DEV, "Operations", "ops_rec_dock_quiet_hours.recipe.json")))["code"]
+    trig = {k: copy.deepcopy(v) for k, v in ref.items() if k != "block"}
+    trig.update(**{"as": "every_day"}, uuid="gw-every-day", comment="Every day 09:00 UK time")
+    trig["input"] = {"cron_expression": os.environ.get("GW_CRON", "0 9 * * *"), "time_unit": "custom_schedule", "timezone": "Europe/London"}   # GW_CRON: test override
+    rd = read_table("read_watch", "gateway_watch", "1 ACTION: read the watch state (a row means the gateway already came back)")
+    st = py_step("state", "2 DETERMINISTIC: already told Alf? build the one 'it's back' message", "gateway_watch.py",
+                 {"rows_json": "=" + dp("workato_db_table", "read_watch", "records") + ".to_json", "chat": ALF},
+                 ["already_back", "notify_body_json", "steps_json"])
+    probe = gateway_step("probe_gateway", "{'model' => 'alf-builds', 'max_tokens' => 20, 'messages' => [{'role' => 'user', "
+                         "'content' => 'Reply with the single word OK'}]}",
+                         "4 ACTION: one tiny call to the Model Gateway (alf-builds key). Down = an error, which the catch swallows",
+                         "Gateway watch probe")
+    send = call_vps("tell_alf", "/dojo/notify", py("state", "notify_body_json"), "5 ACTION: tell Alf once that the gateway is back")
+    rec = add_record("record_back", "gateway_watch", {"back_at": NOW, "status_code": "200", "job_id": JOB},
+                     "6 ACTION: record it, so every later run stops at step 3")
+    lg = ledger.ledger_step("gateway-watch", GWATCH[0], py("state", "steps_json"), "gw-log-to-ledger", "7 ACTION: Build Ledger")
+    quiet = {"keyword": "stop", "as": "still_down", "uuid": "gw-still-down", "skip": False,
+             "comment": "Still down: end the job quietly (success, no message)",
+             "input": {"stop_with_error": "false"}, "extended_input_schema": [], "extended_output_schema": [],
+             "visible_config_fields": ["stop_with_error"]}
+    catch = {"keyword": "catch", "as": "catch_down", "uuid": "gw-catch-down", "skip": False,
+             "input": {"max_retry_count": 0, "retry_interval": 2}, "extended_input_schema": [], "extended_output_schema": [],
+             "block": [quiet]}
+    tryb = {"keyword": "try", "as": "try_probe", "uuid": "gw-try-probe", "skip": False, "input": {}, "extended_input_schema": [],
+            "extended_output_schema": [], "comment": "A 401 or any error = still down = silence",
+            "block": [probe, send, rec, lg, catch]}
+    gate = if_eq("if_not_back", py("state", "already_back"), "no", "3 CONTROL: once it's back and Alf's been told, do nothing", [tryb])
+    trig["block"] = [rd, st, gate]
+    number(trig)
+    return {"name": GWATCH[0], "private": True, "concurrency": 1, "version": 1,
+            "description": "Daily 09:00 UK: one tiny Model Gateway call. Silent while it's down (Dec key leak; recipes use the AI by "
+                           "Workato fallback). The first success tells Alf once on Telegram and records it; then it stays quiet. No AI judgement.",
+            "code": trig,
+            "config": [{"account_id": None, "keyword": "application", "provider": "clock", "skip_validation": False},
+                       {"account_id": None, "keyword": "application", "provider": "py_eval"},
+                       {"keyword": "application", "name": "workato_db_table", "provider": "workato_db_table", "skip_validation": False, "account_id": None},
+                       {"account_id": GW_CONN, "keyword": "application", "provider": "rest", "skip_validation": False},
                        ledger.FN_CONFIG]}
 
 
@@ -404,8 +454,9 @@ if __name__ == "__main__":
     w(PROSPECT[1], AIF.wrap(prospect_recipe()))
     w(SCORE[1], AIF.wrap(score_recipe()))
     w(WEEKLY[1], weekly_recipe())
+    w(GWATCH[1], gateway_watch_recipe())   # deliberately not AIF.wrap: the probe must see the gateway's real answer
     grp = {"folder": "", "name": GROUP[0], "zip_name": GROUP[1]}
-    w(GROUP[1], {"description": "Bob: Discovery Dojo (practice discovery calls)", "handle": "dojo-v1", "name": GROUP[0], "soap": False,
+    w(GROUP[1], {"description": "Bob: Disco Dojo (practice discovery calls)", "handle": "dojo-v1", "name": GROUP[0], "soap": False,
                  "soap_config": None, "use_prefix": True, "version": "1.0"})
     w("new_prospect.api_endpoint.json", {"api_group_id": grp, "legacy": False, "method": "POST", "name": "New prospect", "path": "prospect",
                                          "recipe_id": {"folder": "", "name": PROSPECT[0], "zip_name": PROSPECT[1]}, "validate_request": False})

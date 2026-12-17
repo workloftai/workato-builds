@@ -1,20 +1,32 @@
-"""Discovery Dojo (17 Dec 2026, Alf: "let's make this a sales tool built by you and workato recipes").
+"""Disco Dojo (17 Dec 2026, Alf: "let's make this a sales tool built by you and workato recipes").
 
 Two routes for the Workato recipes in project Dojo (the ElevenLabs key and Bob's bot token stay on the VPS, never in Workato):
   POST /dojo/agent   {prompt, first_message, gender?, prospect_id?}  -> PATCH the ONE fixed ElevenLabs agent with the new
-                     persona (and a voice matching the persona's gender) -> {status, agent_id, talk_url, error}
+                     persona (and a random voice matching the persona's gender from voices.json, any English accent; 17 Dec,
+                     Alf: "mix and match and randomise"; optional accent= or country= tilts the pick) -> {status, agent_id,
+                     talk_url, voice, error}
+  POST /dojo/pack    {prospect_id, chat?}  -> render the call pack PDF (~/workato/discovery-framework/build_call_pack.py, Alf's
+                     large-type format) in the background and send it to chat (none or 1 = render only) -> {status, queued}
   POST /dojo/notify  {chat_id, text}  -> Telegram sendMessage with Bob's bot; chat 1 = test, never sent (G119)
                      -> {status, sent, message_id, error}
 The agent id lives in ~/workato/discovery-dojo/setup_state.json (setup.py creates the agent once)."""
 import json
 import os
+import random
+import subprocess
 import urllib.error
 import urllib.request
 
 STATE = os.path.expanduser("~/workato/discovery-dojo/setup_state.json")
 KEYS = os.path.expanduser("~/larry-tier-routing/.env.tier-keys")
 TEST_CHAT = "1"
-VOICES = {"male": "iP95p4xoKVk53GoZ742B", "female": "XrExE9yKIg1WjnnlVkGX"}   # Chris / Matilda: conversational, middle-aged
+VOICES = {"male": "iP95p4xoKVk53GoZ742B", "female": "XrExE9yKIg1WjnnlVkGX"}   # fallback if voices.json is missing: Chris / Matilda
+POOL = os.path.expanduser("~/workato/discovery-dojo/voices.json")   # ElevenLabs library voices: voice_id, name, gender, accent
+COUNTRY_ACCENT = {"germany": "german", "austria": "german", "switzerland": "german", "united kingdom": "british", "uk": "british",
+                  "england": "british", "scotland": "scottish", "ireland": "irish", "sweden": "swedish", "norway": "swedish",
+                  "denmark": "danish", "finland": "swedish", "netherlands": "dutch", "belgium": "dutch", "france": "french",
+                  "italy": "italian", "spain": "spanish", "portugal": "portuguese", "poland": "polish", "czech republic": "czech",
+                  "czechia": "czech"}
 TALK = "https://elevenlabs.io/app/talk-to?agent_id={}"
 
 
@@ -55,13 +67,49 @@ def agent(req):
         return {"status": "failed", "error": "ElevenLabs key not found on the VPS"}
     gender = str(req.get("gender") or "").lower()
     cfg = {"agent": {"prompt": {"prompt": prompt[:20000]}, "first_message": first[:600]}}
-    if gender in VOICES:
-        cfg["tts"] = {"voice_id": VOICES[gender]}
+    voice = pick_voice(gender, req.get("accent") or COUNTRY_ACCENT.get(str(req.get("country") or "").strip().lower()))
+    if voice:
+        cfg["tts"] = {"voice_id": voice["voice_id"]}
     s, r = _call("PATCH", f"https://api.elevenlabs.io/v1/convai/agents/{aid}", {"conversation_config": cfg},
                  {"xi-api-key": key})
     if s >= 300:
         return {"status": "failed", "agent_id": aid, "error": f"ElevenLabs PATCH {s}: {str(r)[:300]}"}
-    return {"status": "ok", "agent_id": aid, "talk_url": TALK.format(aid), "error": ""}
+    return {"status": "ok", "agent_id": aid, "talk_url": TALK.format(aid),
+            "voice": f"{voice['name'].split(' - ')[0].strip()} ({voice['accent']} accent)" if voice else "", "error": ""}
+
+
+def pick_voice(gender, accent=None):
+    """Random voice of the persona's gender (never a mismatch). A hinted accent wins half the time, so a German company often,
+    not always, sounds German. Falls back to the fixed pair if the pool is missing."""
+    if gender not in VOICES:
+        return None
+    try:
+        pool = [v for v in json.load(open(POOL)) if v.get("gender") == gender and v.get("voice_id")]
+    except Exception:
+        pool = []
+    if not pool:
+        return {"voice_id": VOICES[gender], "name": "Chris" if gender == "male" else "Matilda", "accent": "american"}
+    near = [v for v in pool if accent and v.get("accent") == str(accent).lower()]
+    if near and random.random() < 0.5:
+        return random.choice(near)
+    accents = sorted({v["accent"] for v in pool})   # pick the accent first, so accents with more voices don't dominate
+    a = random.choice(accents)
+    return random.choice([v for v in pool if v["accent"] == a])
+
+
+PACK = os.path.expanduser("~/workato/discovery-framework/build_call_pack.py")
+
+
+def pack(req):
+    """Returns at once (the render takes ~15 s, longer than the recipe should wait); the PDF follows on Telegram."""
+    pid = str(req.get("prospect_id") or "").strip()
+    if not pid.startswith("p-"):
+        return {"status": "failed", "queued": False, "error": "need prospect_id"}
+    chat = str(req.get("chat") or "").strip()
+    cmd = ["python3", PACK, pid] + (["--send", chat] if chat else [])
+    log = open(os.path.expanduser("~/workato/discovery-framework/packs/pack.log"), "a")
+    subprocess.Popen(cmd, cwd=os.path.dirname(PACK), stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    return {"status": "ok", "queued": True, "error": ""}
 
 
 def notify(req):

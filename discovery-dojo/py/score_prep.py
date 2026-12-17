@@ -2,7 +2,7 @@ import json
 import re
 from datetime import datetime, timezone
 
-# Discovery Dojo, recipe 2 step 3, DETERMINISTIC: guard the webhook, pick the prospect, count everything with one right answer
+# Disco Dojo, recipe 2 step 3, DETERMINISTIC: guard the webhook, pick the prospect, count everything with one right answer
 # (talk ratio, questions, open vs closed, stacked questions, first product mention, longest monologue), and build the ONE
 # Model Gateway request that judges the call against Alf's house-style rubric. In ElevenLabs, "user" is Alf (the seller) and
 # "agent" is the prospect.
@@ -137,24 +137,51 @@ def main(input):
                            f"turn{'s' if stacked != 1 else ''}. First product mention: {fp}. Longest monologue: {longest} words.")
     transcript = "\n".join(lines)
     out["transcript_text"] = transcript[:60000]
-    # the ONE judgement request
-    rub = _rows(input.get("rubric_json"), input.get("rubric_cols_json"))
-    rub.sort(key=lambda r: r.get("position") or "")
-    rubric = "\n".join(f"- {r.get('key')}: {r.get('rule')} Good looks like: {r.get('good_looks_like')}" for r in rub if r.get("key"))
-    keys = [r.get("key") for r in rub if r.get("key")]
+    # the ONE judgement request. dojo_rubric holds two kinds of row (17 Dec v2): house-style rules, and call-map gates (key
+    # "gate_...", rule "<Label> | <what counts>", position g01..g14 in call order; ~/workato/discovery-framework/CALL-MAP.md)
+    rows = _rows(input.get("rubric_json"), input.get("rubric_cols_json"))
+    rows.sort(key=lambda r: r.get("position") or "")
+    rub = [r for r in rows if r.get("key") and not str(r["key"]).startswith("gate_")]
+    gates = [r for r in rows if str(r.get("key") or "").startswith("gate_")]
+    rubric = "\n".join(f"- {r.get('key')}: {r.get('rule')} Good looks like: {r.get('good_looks_like')}" for r in rub)
+    keys = [r.get("key") for r in rub]
+    glist = []
+    for r in gates:
+        label, _, what = str(r.get("rule") or "").partition(" | ")
+        glist.append({"key": r["key"], "label": label.strip() or r["key"], "what": (what or label).strip()})
+    gate_text = "\n".join(f"- {g['key']} ({g['label']}): {g['what']}" for g in glist)
+    bc = pj.get("buying_context") if isinstance(pj.get("buying_context"), dict) else {}
+    level = pj.get("level") or "practitioner"
+    m["level"] = level
+    m["_gates"] = [[g["key"], g["label"]] for g in glist]
+    m["_context"] = sorted(bc)
+    out["metrics_json"] = json.dumps(m)
+    context_text = "\n".join(f"- {k}: {v}" for k, v in bc.items())
+    if pj.get("desired_state"):
+        context_text += f"\n- desired_state: {pj['desired_state']}"
     system = (
         "You are a strict, fair sales coach scoring a practice DISCOVERY call. SELLER is the person practising; BUYER is a role-played "
         "prospect. Judge only the SELLER, only from the transcript. The counts below were measured by code: use them, never recount.\n\n"
         f"House rules (score each 0 to 100):\n{rubric}\n\n"
-        f"The buyer's hidden pains (the seller did not know them):\n" + "\n".join(f"{i}. {p}" for i, p in enumerate(pains, 1)) + "\n\n"
-        f"Measured: {out['metrics_text']}\n\n"
+        + (f"Call-map gates, in call order. For each, decide pass (clearly achieved), partial (attempted or half there) or miss:\n"
+           f"{gate_text}\n\n" if glist else "")
+        + f"The buyer's hidden pains (the seller did not know them):\n" + "\n".join(f"{i}. {p}" for i, p in enumerate(pains, 1)) + "\n\n"
+        + (f"The buyer's hidden situation (the seller had to earn these with indirect questions):\n{context_text}\n\n" if context_text else "")
+        + f"Buyer level: {level}. " + ("With an executive, a short point of view and about 4 sharp questions is good practice; judge the "
+                                       "gates on whether the information was obtained, not on the number of questions.\n\n"
+                                       if level == "executive" else "With a practitioner, going deep through every stage is good practice.\n\n")
+        + f"Measured: {out['metrics_text']}\n\n"
         "Return ONLY a JSON object, no code fences, with keys: "
         "scores (object with exactly these keys: " + ", ".join(keys) + "; integer 0 to 100 each), "
-        "pains_uncovered (list of the numbers 1 to 3 of the hidden pains the buyer actually said out loud), "
+        + ("gates (object with exactly these keys: " + ", ".join(g["key"] for g in glist) + "; each value pass, partial or miss), "
+           "gate_evidence (object: for each gate that is pass or partial, the SELLER's exact words that earned it, copied from the "
+           "transcript), " if glist else "")
+        + ("context_uncovered (list of the hidden situation keys the BUYER actually revealed out loud), " if bc else "")
+        + "pains_uncovered (list of the numbers 1 to 3 of the hidden pains the buyer actually said out loud), "
         "best_moment (object: quote = the SELLER's exact words copied from the transcript, why = one sentence), "
         "worst_moment (object: quote = the SELLER's exact words copied from the transcript, why = one sentence), "
-        "fixes (list of exactly 3 objects: rule = one of the rule keys, instead_of = the seller's exact words, try = a better question "
-        "in the house style: short, open, one idea, plain words), "
+        "fixes (list of exactly 3 objects: rule = one of the rule or gate keys, instead_of = the seller's exact words, try = a better "
+        "question in the house style: short, open, one idea, plain words), "
         "summary (two sentences, direct, encouraging but honest). "
         "Quotes must be copied word for word from SELLER lines. British English, no em-dashes.")
     req = {"model": "alf-builds", "max_tokens": 4000, "reasoning_effort": "low",
