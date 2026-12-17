@@ -12,11 +12,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.expanduser("~/workato/call-followup"))
 import prompts
 import build_recipes as BR
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.expanduser("~/workato/lib"))
 DEV = os.path.expanduser("~/workato/wk-dev")
-OUT = os.path.join(DEV, "Alf Builds")
+OUT = os.path.join(DEV, "Common")
 T = "receive_request"
-NAME = "Playbook Keeper | Find playbook"
-FILE = "playbook_keeper_find_playbook.recipe.json"
+NAME = "[CMN] API | Playbook Keeper | Find playbook"
+FILE = "cmn_api_playbook_keeper_find_playbook.recipe.json"
 TABLE = {"zip_name": "playbooks.workato_db_table.json", "name": "playbooks", "folder": ""}
 GW_CONN = {"folder": "AGW", "name": "Workato AI Gateway", "zip_name": "AGW/workato_ai_gateway.connection.json"}
 REQ = [BR.f("text", "Text", optional=False, hint="What Alf or Bob is about to work on")]
@@ -94,7 +95,7 @@ def export_step():
             "extended_input_schema": [], "extended_output_schema": [], "uuid": "pk-export-doc", "skip": False}
 
 
-LEDGER = {"zip_name": "build_ledger_log_run.recipe.json", "name": "Build Ledger | Log run", "folder": ""}
+LEDGER = {"zip_name": "cmn_rf_build_ledger_log_run.recipe.json", "name": "[CMN] RF | Build Ledger | Log run", "folder": ""}
 LEDGER_PARAMS = ["build", "recipe_name", "job_ref", "started_at", "duration_ms", "steps_json"]
 
 
@@ -157,7 +158,7 @@ def recipe():
            {"keyword": "application", "name": "workato_db_table", "provider": "workato_db_table", "skip_validation": False, "account_id": None},
            {"account_id": None, "keyword": "application", "provider": "py_eval"},
            {"account_id": GW_CONN, "keyword": "application", "provider": "rest", "skip_validation": False},
-           {"account_id": None, "keyword": "application", "name": "google_drive", "provider": "google_drive", "skip_validation": False},
+           {"account_id": {"zip_name": "Alf's Genies/my_google_drive_account.connection.json", "name": "My Google Drive account", "folder": "Alf's Genies"}, "keyword": "application", "name": "google_drive", "provider": "google_drive", "skip_validation": False},
            {"account_id": None, "keyword": "application", "provider": "workato_recipe_function", "skip_validation": False}]
     return {"name": NAME, "description":
             "Playbook Keeper, Find playbook. POST /find {text} returns the playbook doc that governs the task (or found=false). "
@@ -167,16 +168,17 @@ def recipe():
 
 
 def api_files():
-    grp = {"description": "Playbook Keeper: find the playbook doc for a task", "handle": "playbook-keeper-v1", "name": "Playbook Keeper API",
+    grp = {"description": "Playbook Keeper: find the playbook doc for a task", "handle": "playbook-keeper-v1", "name": "[CMN] API | Playbook Keeper",
            "soap": False, "soap_config": None, "use_prefix": True, "version": "1.0"}
-    ep = {"api_group_id": {"folder": "", "name": "Playbook Keeper API", "zip_name": "playbook_keeper_api.api_group.json"},
+    ep = {"api_group_id": {"folder": "", "name": "[CMN] API | Playbook Keeper", "zip_name": "cmn_api_playbook_keeper.api_group.json"},
           "legacy": False, "method": "POST", "name": "Find playbook", "path": "find",
           "recipe_id": {"folder": "", "name": NAME, "zip_name": FILE}, "validate_request": False}
-    return {"playbook_keeper_api.api_group.json": grp, "find_playbook.api_endpoint.json": ep}
+    return {"cmn_api_playbook_keeper.api_group.json": grp, "find_playbook.api_endpoint.json": ep}
 
 
 if __name__ == "__main__":
-    w = lambda n, o: json.dump(o, open(os.path.join(OUT, n), "w"), indent=2)
+    import ai_fallback as AIF   # Model Gateway first, AI by Workato if it fails (16 Dec 2026)
+    w = lambda n, o: json.dump(AIF.wrap(o) if n.endswith(".recipe.json") else o, open(os.path.join(OUT, n), "w"), indent=2)
     w(FILE, recipe())
     for n, o in api_files().items():
         w(n, o)

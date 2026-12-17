@@ -11,12 +11,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.expanduser("~/workato/call-followup"))
 import build_recipes as BR
 DEV = os.path.expanduser("~/workato/wk-dev")
-OUT = os.path.join(DEV, "Alf Builds")
+OUT = os.path.join(DEV, "Common")
 T = "trigger"
-NAME = "Build Ledger | Log run"
-FILE = "build_ledger_log_run.recipe.json"
-API_NAME = "Build Ledger API"
-API_FILE = "build_ledger_api.recipe.json"
+NAME = "[CMN] RF | Build Ledger | Log run"
+FILE = "cmn_rf_build_ledger_log_run.recipe.json"
+API_NAME = "[CMN] API | Build Ledger"
+API_FILE = "cmn_api_build_ledger.recipe.json"
 TABLE = {"zip_name": "build_ledger.workato_db_table.json", "name": "build_ledger", "folder": ""}
 PARAMS = [BR.f("build", "Build", optional=False, hint="Build slug, e.g. playbook-keeper"), BR.f("recipe_name", "Recipe name"),
           BR.f("job_ref", "Job ref"), BR.f("started_at", "Started at"), BR.f("duration_ms", "Duration ms"),
@@ -145,12 +145,12 @@ def api_recipe():
 
 
 def api_files():
-    grp = {"description": "Build Ledger: log how much of each job was AI vs workflow", "handle": "build-ledger-v1", "name": "Build Ledger API",
+    grp = {"description": "Build Ledger: log how much of each job was AI vs workflow", "handle": "build-ledger-v1", "name": "[CMN] API | Build Ledger",
            "soap": False, "soap_config": None, "use_prefix": True, "version": "1.0"}
-    ep = {"api_group_id": {"folder": "", "name": "Build Ledger API", "zip_name": "build_ledger_api.api_group.json"},
+    ep = {"api_group_id": {"folder": "", "name": "[CMN] API | Build Ledger", "zip_name": "cmn_api_build_ledger.api_group.json"},
           "legacy": False, "method": "POST", "name": "Log run", "path": "log",
           "recipe_id": {"folder": "", "name": API_NAME, "zip_name": API_FILE}, "validate_request": False}
-    return {"build_ledger_api.api_group.json": grp, "log_run.api_endpoint.json": ep}
+    return {"cmn_api_build_ledger.api_group.json": grp, "log_run.api_endpoint.json": ep}
 
 
 if __name__ == "__main__":
