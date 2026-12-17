@@ -2,7 +2,7 @@
 """Podcast on demand (Workato, project Alf Builds), 7 Dec 2026. Planned with the Recipe Recipe (blueprint-2026-12-07.md).
 Every podcast Bob makes for Alf is now a Workato job (Gemini Notebook only, no TTS fallback).
 
-  podcast_radar_research_to_podcast (function, renamed "Podcast on demand | Make episode"):
+  podcast_radar_research_to_podcast (function, renamed "[CNT] LF | Podcast on demand | Make episode"):
       1 ACTION   POST /podcast to the render service (no wait): Gemini Notebook starts the episode
       2-3        variables: pod_status, deadline (now + 30 min)
       4 repeat   GET /podcast/<id>?wait_s=110 (long-poll under the HTTP timeout) -> update pod_status, until done/failed/deadline
@@ -23,16 +23,16 @@ sys.path.insert(0, os.path.expanduser("~/workato/call-followup"))
 import build_recipes as BR   # api_trigger, api_return, f
 
 DEV = os.path.expanduser("~/workato/wk-dev")
-OUT = os.path.join(DEV, "Alf Builds")
+OUT = os.path.join(DEV, "Content")
 REF = json.load(open(os.path.join(DEV, "Animate story POC", "render.recipe.json")))
 f = BR.f
 RUNS_FILE = "podcast_runs.workato_db_table.json"
 RUNS_TABLE = {"zip_name": RUNS_FILE, "name": "podcast_runs", "folder": ""}
-WORKER, WORKER_FILE = "Podcast on demand | Make episode", "podcast_radar_research_to_podcast.recipe.json"
-API_FILE, RESULT_FILE, GROUP_FILE = "podcast_api.recipe.json", "podcast_result_api.recipe.json", "podcast_api.api_group.json"
+WORKER, WORKER_FILE = "[CNT] LF | Podcast on demand | Make episode", "cnt_lf_podcast_on_demand_make_episode.recipe.json"
+API_FILE, RESULT_FILE, GROUP_FILE = "cnt_api_podcast_on_demand_start.recipe.json", "cnt_api_podcast_on_demand_result.recipe.json", "cnt_api_podcast.api_group.json"
 RS_CONN = {"folder": "Animate story POC", "name": "Render service", "zip_name": "Animate story POC/render_service.connection.json"}
 GMAIL_CONN = {"folder": "New project", "name": "My Gmail account", "zip_name": "New project/my_gmail_account.connection.json"}
-LEDGER = {"zip_name": "build_ledger_log_run.recipe.json", "name": "Build Ledger | Log run", "folder": ""}
+LEDGER = {"zip_name": "Common/cmn_rf_build_ledger_log_run.recipe.json", "name": "[CMN] RF | Build Ledger | Log run", "folder": "Common", "folder_full_path": "Home/Common"}
 LEDGER_PARAMS = ["build", "recipe_name", "job_ref", "started_at", "duration_ms", "steps_json"]
 JOB_ID = "#{_dp('{\"pill_type\":\"job_context\",\"path\":[\"job_id\"]}')}"
 PARAMS = [f("run_id", "Run ID", optional=False), f("run_record_id", "Run record ID", optional=False),
@@ -353,7 +353,7 @@ def api_start():
                       "message": "Podcast started. POST {\"run_id\": ...} to /podcast/result (5 to 10 minutes)."}, "3 Accepted: return the run id at once")
     r["uuid"] = "pod-api-start-return"
     trig["block"] = [add, call, r]
-    return {"name": "Podcast API", "private": True, "concurrency": 5, "version": 1,
+    return {"name": "[CNT] API | Podcast on demand | Start", "private": True, "concurrency": 5, "version": 1,
             "description": "POST /podcast/start {title, focus, format, source_text, email_to}: run row, worker async, 202 {run_id}.",
             "code": trig,
             "config": [{"account_id": None, "keyword": "application", "provider": "workato_api_platform"},
@@ -375,7 +375,7 @@ def api_result():
     r = BR.api_return(3, "200", "ok", out, {k: "#{" + dp("py_eval", "pick_run", "output", k) + "}" for k in out}, "3 Return the run")
     r["uuid"] = "pod-api-result-return"
     trig["block"] = [read, pick, r]
-    return {"name": "Podcast result API", "private": True, "concurrency": 5, "version": 1,
+    return {"name": "[CNT] API | Podcast on demand | Result", "private": True, "concurrency": 5, "version": 1,
             "description": "POST /podcast/result {run_id}: status running | done | failed | not_found, mp3_url, error.",
             "code": trig,
             "config": [{"account_id": None, "keyword": "application", "provider": "workato_api_platform"},
@@ -388,11 +388,11 @@ if __name__ == "__main__":
     w(WORKER_FILE, worker())
     w(API_FILE, api_start())
     w(RESULT_FILE, api_result())
-    grp = {"folder": "", "name": "Podcast API", "zip_name": GROUP_FILE}
+    grp = {"folder": "", "name": "[CNT] API | Podcast", "zip_name": GROUP_FILE}
     w(GROUP_FILE, {"description": "Bob: podcast on demand (start, result)", "handle": "podcast-v1",
-                   "name": "Podcast API", "soap": False, "soap_config": None, "use_prefix": True, "version": "1.0"})
-    for name, path, rname, rfile in (("Start podcast", "podcast/start", "Podcast API", API_FILE),
-                                     ("Podcast result", "podcast/result", "Podcast result API", RESULT_FILE)):
+                   "name": "[CNT] API | Podcast", "soap": False, "soap_config": None, "use_prefix": True, "version": "1.0"})
+    for name, path, rname, rfile in (("Start podcast", "podcast/start", "[CNT] API | Podcast on demand | Start", API_FILE),
+                                     ("Podcast result", "podcast/result", "[CNT] API | Podcast on demand | Result", RESULT_FILE)):
         # file name = the server's endpoint name (wk pull renames to it; a different local name creates a duplicate on push, G30)
         w(name.lower().replace(" ", "_") + ".api_endpoint.json",
           {"api_group_id": grp, "legacy": False, "method": "POST", "name": name, "path": path,
