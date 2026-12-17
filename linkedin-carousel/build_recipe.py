@@ -22,16 +22,16 @@ sys.path.insert(0, os.path.expanduser("~/workato/lib"))
 import ledger
 
 DEV = os.path.expanduser("~/workato/wk-dev")
-OUT = os.path.join(DEV, "Alf Builds")
+OUT = os.path.join(DEV, "Content")
 f = BR.f
 GW_CONN = {"folder": "AGW", "name": "Workato AI Gateway", "zip_name": "AGW/workato_ai_gateway.connection.json"}
 RS_CONN = {"folder": "Animate story POC", "name": "Render service", "zip_name": "Animate story POC/render_service.connection.json"}
 RUNS_FILE = "carousel_runs.workato_db_table.json"
 RUNS_TABLE = {"zip_name": RUNS_FILE, "name": "carousel_runs", "folder": ""}
-MAIN, RENDER = "LinkedIn carousel", "Render carousel PDF"
-MAIN_FILE, RENDER_FILE = "linkedin_carousel.recipe.json", "render_carousel_pdf.recipe.json"
-API_FILE, RESULT_FILE = "linkedin_carousel_api.recipe.json", "linkedin_carousel_result_api.recipe.json"
-GROUP_FILE = "linkedin_carousel_api.api_group.json"
+MAIN, RENDER = "[CNT] LF | LinkedIn carousel", "[CNT] LF | Render carousel PDF"
+MAIN_FILE, RENDER_FILE = "cnt_lf_linkedin_carousel.recipe.json", "cnt_lf_render_carousel_pdf.recipe.json"
+API_FILE, RESULT_FILE = "cnt_api_linkedin_carousel_start.recipe.json", "cnt_api_linkedin_carousel_result.recipe.json"
+GROUP_FILE = "cnt_api_linkedin_carousel.api_group.json"
 JOB_ID = "#{_dp('{\"pill_type\":\"job_context\",\"path\":[\"job_id\"]}')}"
 
 PARAMS = [f("topic", "Topic", optional=False, hint="What the carousel is about"),
@@ -129,7 +129,7 @@ RRES = [f("status", "Status", optional=False), f("pdf_url", "PDF URL"), f("html_
 
 
 def render_http(num):
-    ref = json.load(open(os.path.join(DEV, "Call follow-up", "call_follow_up.recipe.json")))
+    ref = json.load(open(os.path.join(DEV, "Account work", "acc_lf_call_follow_up.recipe.json")))
 
     def find(s):
         if s.get("provider") == "rest":
@@ -336,7 +336,7 @@ def api_start_recipe():
                         "3 Accepted: return the run id at once (API Platform cuts sync jobs at 30 s).")
     ret["uuid"] = "lc-api-return"
     trig["block"] = [add, call, ret]
-    return {"name": "LinkedIn carousel API", "private": True, "concurrency": 5, "version": 1,
+    return {"name": "[CNT] API | LinkedIn carousel | Start", "private": True, "concurrency": 5, "version": 1,
             "description": "POST /carousel {topic, source_text, audience?, handle?}: creates a carousel_runs row, starts LinkedIn carousel async, "
                            "returns 202 with run_id. Collect with POST /carousel/result.",
             "code": trig,
@@ -368,7 +368,7 @@ def api_result_recipe():
     ret = BR.api_return(3, "200", "ok", out, {k: "#{" + dp("py_eval", "pick_run", "output", k) + "}" for k in out}, "3 Return the run.")
     ret["uuid"] = "lc-api-result-return"
     trig["block"] = [get, pick, ret]
-    return {"name": "LinkedIn carousel result API", "private": True, "concurrency": 5, "version": 1,
+    return {"name": "[CNT] API | LinkedIn carousel | Result", "private": True, "concurrency": 5, "version": 1,
             "description": "POST /carousel/result {run_id}: returns the carousel run (status running | done | failed | not_found, pdf_url, checks).",
             "code": trig,
             "config": [{"account_id": None, "keyword": "application", "provider": "workato_api_platform"},
@@ -377,17 +377,18 @@ def api_result_recipe():
 
 
 if __name__ == "__main__":
-    w = lambda n, o: json.dump(o, open(os.path.join(OUT, n), "w"), indent=2)
+    import ai_fallback as AIF   # Model Gateway first, AI by Workato if it fails (16 Dec 2026)
+    w = lambda n, o: json.dump(AIF.wrap(o) if n.endswith(".recipe.json") else o, open(os.path.join(OUT, n), "w"), indent=2)
     w(RENDER_FILE, render_recipe())
     w(MAIN_FILE, main_recipe())
     w(API_FILE, api_start_recipe())
     w(RESULT_FILE, api_result_recipe())
-    grp = {"folder": "", "name": "LinkedIn carousel API", "zip_name": GROUP_FILE}
+    grp = {"folder": "", "name": "[CNT] API | LinkedIn carousel", "zip_name": GROUP_FILE}
     w(GROUP_FILE, {"description": "Bob: source text -> LinkedIn carousel PDF", "handle": "linkedin-carousel-v1",
-                   "name": "LinkedIn carousel API", "soap": False, "soap_config": None, "use_prefix": True, "version": "1.0"})
+                   "name": "[CNT] API | LinkedIn carousel", "soap": False, "soap_config": None, "use_prefix": True, "version": "1.0"})
     w("start_carousel.api_endpoint.json", {"api_group_id": grp, "legacy": False, "method": "POST", "name": "Start carousel",
-        "path": "carousel", "recipe_id": {"folder": "", "name": "LinkedIn carousel API", "zip_name": API_FILE}, "validate_request": False})
+        "path": "carousel", "recipe_id": {"folder": "", "name": "[CNT] API | LinkedIn carousel | Start", "zip_name": API_FILE}, "validate_request": False})
     w("carousel_result.api_endpoint.json", {"api_group_id": grp, "legacy": False, "method": "POST", "name": "Carousel result",
-        "path": "carousel/result", "recipe_id": {"folder": "", "name": "LinkedIn carousel result API", "zip_name": RESULT_FILE},
+        "path": "carousel/result", "recipe_id": {"folder": "", "name": "[CNT] API | LinkedIn carousel | Result", "zip_name": RESULT_FILE},
         "validate_request": False})
     print("wrote", OUT)
