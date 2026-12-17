@@ -20,14 +20,14 @@ sys.path.insert(0, os.path.expanduser("~/workato/lib"))
 import ledger
 
 DEV = os.path.expanduser("~/workato/wk-dev")
-OUT = os.path.join(DEV, "Alf Builds")
+OUT = os.path.join(DEV, "Content")
 f = BR.f
 GW_CONN = {"folder": "AGW", "name": "Workato AI Gateway", "zip_name": "AGW/workato_ai_gateway.connection.json"}
 RUNS_FILE = "video_runs.workato_db_table.json"
 RUNS_TABLE = {"zip_name": RUNS_FILE, "name": "video_runs", "folder": ""}
-STAGE, STAGE_FILE = "Video script stage", "video_script_stage.recipe.json"
-API_FILE, NEXT_FILE, RESULT_FILE = "video_script_api.recipe.json", "video_script_next_api.recipe.json", "video_script_result_api.recipe.json"
-GROUP_FILE = "video_script_api.api_group.json"
+STAGE, STAGE_FILE = "[CNT] LF | Video script | Stage", "cnt_lf_video_script_stage.recipe.json"
+API_FILE, NEXT_FILE, RESULT_FILE = "cnt_api_video_script_start.recipe.json", "cnt_api_video_script_next.recipe.json", "cnt_api_video_script_result.recipe.json"
+GROUP_FILE = "cnt_api_video_script.api_group.json"
 JOB_ID = "#{_dp('{\"pill_type\":\"job_context\",\"path\":[\"job_id\"]}')}"
 PARAMS = [f("run_id", "Run ID", optional=False), f("stage", "Stage", optional=False, hint="script | revise | post | proof"),
           f("input_text", "Input text", hint="script: Plaud excerpts; revise: Alfred's notes; post: final-cut transcript"),
@@ -262,7 +262,7 @@ def api_start():
                         "3 Accepted: return the run id at once")
     ret["uuid"] = "vs-api-start-return"
     trig["block"] = [add, call, ret]
-    return {"name": "Video script API", "private": True, "concurrency": 5, "version": 1,
+    return {"name": "[CNT] API | Video script | Start", "private": True, "concurrency": 5, "version": 1,
             "description": "POST /video/start {context_json, input_text, topic}: new video_runs row, stage script async, 202 {run_id}.",
             "code": trig,
             "config": [{"account_id": None, "keyword": "application", "provider": "workato_api_platform"},
@@ -306,7 +306,7 @@ def api_next():
            "extended_input_schema": [], "extended_output_schema": [], "block": [nf]}
     gate["block"].append(els)
     trig["block"] = [read, pick, gate]
-    return {"name": "Video script next API", "private": True, "concurrency": 5, "version": 1,
+    return {"name": "[CNT] API | Video script | Next", "private": True, "concurrency": 5, "version": 1,
             "description": "POST /video/next {run_id, stage: revise|post|proof, input_text}: starts the next stage async, 202.",
             "code": trig,
             "config": [{"account_id": None, "keyword": "application", "provider": "workato_api_platform"},
@@ -330,7 +330,7 @@ def api_result():
     ret = BR.api_return(3, "200", "ok", out, {k: "#{" + dp("py_eval", "pick_run", "output", k) + "}" for k in out}, "3 Return the run")
     ret["uuid"] = "vs-api-result-return"
     trig["block"] = [read, pick, ret]
-    return {"name": "Video script result API", "private": True, "concurrency": 5, "version": 1,
+    return {"name": "[CNT] API | Video script | Result", "private": True, "concurrency": 5, "version": 1,
             "description": "POST /video/result {run_id}: status needs_input | done | running | failed, plus script, post, questions, checks.",
             "code": trig,
             "config": [{"account_id": None, "keyword": "application", "provider": "workato_api_platform"},
@@ -339,17 +339,18 @@ def api_result():
 
 
 if __name__ == "__main__":
-    w = lambda n, o: json.dump(o, open(os.path.join(OUT, n), "w"), indent=2)
+    import ai_fallback as AIF   # Model Gateway first, AI by Workato if it fails (16 Dec 2026)
+    w = lambda n, o: json.dump(AIF.wrap(o) if n.endswith(".recipe.json") else o, open(os.path.join(OUT, n), "w"), indent=2)
     w(STAGE_FILE, stage_recipe())
     w(API_FILE, api_start())
     w(NEXT_FILE, api_next())
     w(RESULT_FILE, api_result())
-    grp = {"folder": "", "name": "Video script API", "zip_name": GROUP_FILE}
+    grp = {"folder": "", "name": "[CNT] API | Video script", "zip_name": GROUP_FILE}
     w(GROUP_FILE, {"description": "Bob: staged video script (script, revise, post)", "handle": "video-script-v1",
-                   "name": "Video script API", "soap": False, "soap_config": None, "use_prefix": True, "version": "1.0"})
-    for name, path, rname, rfile in (("Start video script", "video/start", "Video script API", API_FILE),
-                                     ("Next video stage", "video/next", "Video script next API", NEXT_FILE),
-                                     ("Video script result", "video/result", "Video script result API", RESULT_FILE)):
+                   "name": "[CNT] API | Video script", "soap": False, "soap_config": None, "use_prefix": True, "version": "1.0"})
+    for name, path, rname, rfile in (("Start video script", "video/start", "[CNT] API | Video script | Start", API_FILE),
+                                     ("Next video stage", "video/next", "[CNT] API | Video script | Next", NEXT_FILE),
+                                     ("Video script result", "video/result", "[CNT] API | Video script | Result", RESULT_FILE)):
         w(name.lower().replace(" ", "_") + ".api_endpoint.json",   # server name (G30)
           {"api_group_id": grp, "legacy": False, "method": "POST", "name": name, "path": path,
            "recipe_id": {"folder": "", "name": rname, "zip_name": rfile}, "validate_request": False})
