@@ -8,9 +8,9 @@ _Generated from the recipe JSON by `tools/docgen.py`._
 
 ## How the recipes connect
 
-- `POST /triage-ab-test-v1/triage` → **Ticket triage AB test (recipe path)** (request)
+- `POST /triage-ab-test-v1/triage` → **[MG] API | Ticket triage AB test (recipe path)** (request)
 
-## Ticket triage AB test (recipe path)
+## [MG] API | Ticket triage AB test (recipe path)
 
 Gateway A/B test, path B. API Platform POST /triage. The Model Gateway does judgement only (category, sentiment, reply); a Python step does the deterministic fields (order_id, refund_amount, priority, escalate).
 
@@ -21,6 +21,6 @@ Gateway A/B test, path B. API Platform POST /triage. The Model Gateway does judg
 
 | # | Tag | Step | What it does |
 |---|---|---|---|
-| 1 | AI | HTTP request · Model Gateway /v1/chat/completions | ask the Model Gateway (route alf-builds) for category, sentiment and the draft reply |
+| 1 | AI | HTTP request · Model Gateway /v1/chat/completions | ask the Model Gateway (route demo-by-team) for category, sentiment and the draft reply |
 | 2 | FORMULA | Python code | regex order_id + refund_amount, apply priority/escalate rules, read token usage |
 | 3 | ACTION | Return HTTP response · 200 | Return all 7 triage fields + usage to the caller |
