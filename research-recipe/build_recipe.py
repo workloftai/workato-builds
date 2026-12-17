@@ -16,15 +16,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.expanduser("~/workato/call-followup"))
 import prompts
 import build_recipes as BR
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.expanduser("~/workato/lib"))
 DEV = os.path.expanduser("~/workato/wk-dev")
-OUT = os.path.join(DEV, "Alf Builds")
+OUT = os.path.join(DEV, "Research")
 T = "receive_topic"
-NAME = "Research | Plan deep research"
-FILE = "research_plan_deep_research.recipe.json"
+NAME = "[RES] API | Research | Plan deep research"
+FILE = "res_api_research_plan_deep_research.recipe.json"
 PLAYBOOK_DOC = "YOUR_PLAYBOOK_GOOGLE_DOC_ID"   # Research playbook (Google Doc, shared read-only with Alf's Workato Google)
 GW_CONN = {"folder": "AGW", "name": "Workato AI Gateway", "zip_name": "AGW/workato_ai_gateway.connection.json"}
 RESP = ["status", "scope_line", "otto_prompt", "rhea_brief", "plaud_terms", "slug", "report_outline", "plan_json", "error"]
-LEDGER = {"zip_name": "build_ledger_log_run.recipe.json", "name": "Build Ledger | Log run", "folder": ""}
+LEDGER = {"zip_name": "Common/cmn_rf_build_ledger_log_run.recipe.json", "name": "[CMN] RF | Build Ledger | Log run", "folder": "Common", "folder_full_path": "Home/Common"}
 LEDGER_PARAMS = ["build", "recipe_name", "job_ref", "started_at", "duration_ms", "steps_json"]
 JOB_ID = "#{_dp('{\"pill_type\":\"job_context\",\"path\":[\"job_id\"]}')}"
 
@@ -149,7 +150,7 @@ def recipe():
     trig["block"] = [tryb]
     cfg = [{"account_id": None, "keyword": "application", "provider": "workato_api_platform"},
            {"account_id": None, "keyword": "application", "provider": "py_eval"},
-           {"account_id": None, "keyword": "application", "name": "google_drive", "provider": "google_drive", "skip_validation": False},
+           {"account_id": {"zip_name": "Alf's Genies/my_google_drive_account.connection.json", "name": "My Google Drive account", "folder": "Alf's Genies"}, "keyword": "application", "name": "google_drive", "provider": "google_drive", "skip_validation": False},
            {"account_id": GW_CONN, "keyword": "application", "provider": "rest", "skip_validation": False},
            {"account_id": None, "keyword": "application", "provider": "workato_recipe_function", "skip_validation": False}]
     return {"name": NAME, "version": 1, "private": True, "concurrency": 2, "code": trig, "config": cfg,
@@ -159,11 +160,12 @@ def recipe():
 
 
 if __name__ == "__main__":
-    w = lambda n, o: json.dump(o, open(os.path.join(OUT, n), "w"), indent=2)
+    import ai_fallback as AIF   # Model Gateway first, AI by Workato if it fails (16 Dec 2026)
+    w = lambda n, o: json.dump(AIF.wrap(o) if n.endswith(".recipe.json") else o, open(os.path.join(OUT, n), "w"), indent=2)
     w(FILE, recipe())
-    w("research_api.api_group.json", {"description": "Bob: deep-research plans (Research playbook)", "handle": "research-v1", "name": "Research API",
+    w("res_api_research.api_group.json", {"description": "Bob: deep-research plans (Research playbook)", "handle": "research-v1", "name": "[RES] API | Research",
                                       "soap": False, "soap_config": None, "use_prefix": True, "version": "1.0"})
-    w("plan_deep_research.api_endpoint.json", {"api_group_id": {"folder": "", "name": "Research API", "zip_name": "research_api.api_group.json"},
+    w("plan_deep_research.api_endpoint.json", {"api_group_id": {"folder": "", "name": "[RES] API | Research", "zip_name": "res_api_research.api_group.json"},
                                                "legacy": False, "method": "POST", "name": "Plan deep research", "path": "plan",
                                                "recipe_id": {"folder": "", "name": NAME, "zip_name": FILE}, "validate_request": False})
     print("written", FILE)
