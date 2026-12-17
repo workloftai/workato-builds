@@ -1,4 +1,4 @@
-# Discovery Dojo
+# Disco Dojo
 
 Practise discovery calls out loud. A recipe invents a fictional buyer, you talk to them by voice (an ElevenLabs agent), and when you hang up another recipe scores the call against your own discovery rules and sends you a scorecard.
 
