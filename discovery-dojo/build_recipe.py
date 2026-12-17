@@ -34,12 +34,14 @@ OUT = os.path.join(DEV, "Dojo")
 ST = json.load(open(os.path.join(HERE, "setup_state.json")))
 SECRET = os.environ.get("DOJO_WEBHOOK_SECRET") or sys.exit("run under envq: DOJO_WEBHOOK_SECRET missing")
 ALF = "<your-telegram-chat-id>"
-PROSPECT = ("[DJ] API | Disco Dojo | New prospect", "dj_api_dojo_new_prospect.recipe.json")
-SCORE = ("[DJ] WH | Disco Dojo | Score call", "dj_wh_dojo_score_call.recipe.json")
-WEEKLY = ("[DJ] SCH | Disco Dojo | Weekly progress", "dj_sch_dojo_weekly_progress.recipe.json")
-VPS = ("[DJ] LF | Disco Dojo | VPS call", "dj_lf_dojo_vps_call.recipe.json")
+PROSPECT = ("[DJ] API | Disco Dojo | New prospect", "dj_api_disco_dojo_new_prospect.recipe.json")
+SCORE = ("[DJ] WH | Disco Dojo | Score call", "dj_wh_disco_dojo_score_call.recipe.json")
+WEEKLY = ("[DJ] SCH | Disco Dojo | Weekly progress", "dj_sch_disco_dojo_weekly_progress.recipe.json")
+VPS = ("[DJ] LF | Disco Dojo | VPS call", "dj_lf_disco_dojo_vps_call.recipe.json")
 GROUP = ("[DJ] API | Dojo", "dj_api_dojo.api_group.json")
 GWATCH = ("[GW] SCH | Model Gateway watch", "gw_sch_model_gateway_watch.recipe.json")
+DRILL = ("[DJ] API | Disco Dojo | New drill", "dj_api_disco_dojo_new_drill.recipe.json")
+DRILL_OUT = ["status", "drill_id", "level", "rounds", "brief", "talk_url", "error"]
 RS_CONN = {"folder": "Animate story POC", "name": "Render service", "zip_name": "Animate story POC/render_service.connection.json"}
 GW_CONN = {"folder": "AGW", "name": "Workato AI Gateway", "zip_name": "AGW/workato_ai_gateway.connection.json"}
 PROSPECT_OUT = ["status", "prospect_id", "company", "persona", "brief", "talk_url", "error"]
@@ -91,7 +93,7 @@ def py_step(alias, comment, code_file, inputs, outs):
 def read_table(alias, name, comment):
     props = [{"control_type": "text", "label": k, "name": v, "type": "string", "optional": True} for k, v in cols(name).items()]
     return {"keyword": "action", "provider": "workato_db_table", "name": "get_records", "as": alias, "comment": comment,
-            "dynamicPickListSelection": {"table_id": name}, "input": {"table_id": table(name)},
+            "dynamicPickListSelection": {"table_id": name}, "input": {"table_id": table(name), "limit": "1000"},
             "extended_input_schema": [], "extended_output_schema": [
                 {"label": "Records", "name": "records", "type": "array", "of": "object", "properties": props}],
             "uuid": U(alias), "skip": False}
@@ -284,6 +286,91 @@ def prospect_recipe():
                        ledger.FN_CONFIG]}
 
 
+# ---------------------------------------------------------------- [DJ] API | Disco Dojo | New drill
+def drill_recipe():
+    """17 Dec 2026 (Alf: "the guy gives me a scenario and I say which product aligns ... easy, medium, medium hard, hard").
+    Blueprint: recipe-recipe/runs/20261217-132407-disco-dojo-solution-matching-drill-voice.json."""
+    rq = lambda k: "#{" + dp("workato_api_platform", "receive_request", "request", k) + "}"
+    trig = BR.api_trigger("receive_request",
+                          [{"name": k, "type": "string", "optional": True, "control_type": "text", "label": k.capitalize(), "hint": h}
+                           for k, h in (("level", "easy, medium, medium-hard or hard (default medium)"),
+                                        ("area", "optional product area, e.g. governance, agentic, mcp, data, integration"),
+                                        ("rounds", "3 to 10 (default 8)"),
+                                        ("chat", "Telegram chat id for the talk link (empty = none, 1 = test)"))],
+                          [{"name": "ok", "http_status_code": "200",
+                            "body_schema": json.dumps([{"name": k, "type": "string", "optional": k != "status", "control_type": "text"}
+                                                       for k in DRILL_OUT])}],
+                          "200 - OK")
+    trig["uuid"] = "dj-d-api-trigger"
+    rc = read_table("read_catalogue", "dojo_catalogue", "1 ACTION: read the product cards (the right answers, from the Workato docs)")
+    rs = read_table("read_sessions", "dojo_sessions", "2 ACTION: read past sessions (drill results drive the spaced repetition)")
+    prep = py_step("drill_prep", "3 DETERMINISTIC: check level, area and rounds; pick the products (missed last time = 3x as likely); "
+                   "build the ONE scenario request", "drill_prep.py",
+                   {"level": rq("level"), "area": rq("area"), "rounds": rq("rounds"),
+                    "catalogue_json": "=" + dp("workato_db_table", "read_catalogue", "records") + ".to_json",
+                    "catalogue_cols_json": json.dumps(cols("dojo_catalogue")),
+                    "sessions_json": "=" + dp("workato_db_table", "read_sessions", "records") + ".to_json",
+                    "sessions_cols_json": json.dumps(cols("dojo_sessions"))},
+                   ["ok", "error", "request_json", "drill_id", "created", "level", "area", "rounds", "picks_json"])
+    pp = lambda k: py("drill_prep", k)
+    gw = gateway_step("ask_gateway", dp("py_eval", "drill_prep", "output", "request_json"),
+                      "5 JUDGEMENT ONLY: write one buyer scenario per product, never naming it", "Write the drill scenarios (Model Gateway)")
+    fin = py_step("drill_finish", "6 DETERMINISTIC: parse the scenarios, drop any that gives the product away, build the quizmaster "
+                  "prompt (quiz rules fixed here, not by the AI)", "drill_finish.py",
+                  {"gateway_body": "=" + dp("rest", "ask_gateway", "body") + ".to_json", "picks_json": pp("picks_json"),
+                   "level": pp("level"), "area": pp("area")},
+                  ["ok", "error", "agent_body_json", "rounds_json", "brief", "steps_json"])
+    fo = lambda k: py("drill_finish", k)
+    agent = call_vps("load_quizmaster", "/dojo/agent", fo("agent_body_json"),
+                     "8 ACTION: load the quizmaster into the ElevenLabs voice agent (PATCH on the VPS) and get the talk link")
+    lg = ledger.ledger_step("discovery-dojo", DRILL[0], fo("steps_json"), "dj-d-log-to-ledger", "9 ACTION: Build Ledger (async)")
+    has = if_eq("if_drill", fo("ok"), "yes", "7 CONTROL: only a usable drill goes to the voice agent", [agent])
+    ok = if_eq("if_ok", pp("ok"), "yes", "4 CONTROL: a valid request goes on to the model", [gw, fin, has, lg])
+    resp = py_step("drill_respond", "10 DETERMINISTIC: one answer from whichever step stopped the run, and the talk-link message",
+                   "drill_respond.py",
+                   {"prep_ok": pp("ok"), "prep_error": pp("error"), "fin_ok": fo("ok"), "fin_error": fo("error"),
+                    "vps_result_json": "=" + dp("workato_recipe_function", "load_quizmaster", "result") + ".to_json",
+                    "brief": fo("brief"), "chat": rq("chat")},
+                   ["status", "error", "talk_url", "notify_body_json", "send"])
+    rp = lambda k: py("drill_respond", k)
+    store = if_eq("if_ready", rp("status"), "ok", "11 CONTROL: store only a drill the agent really took",
+                  [add_record("store_drill", "dojo_drills",
+                              {"drill_id": pp("drill_id"), "created": pp("created"), "level": pp("level"), "area": pp("area"),
+                               "rounds_json": fo("rounds_json"), "status": "ready", "job_id": JOB},
+                              "11a ACTION: add the drill to dojo_drills (the scorer marks against the newest ready one)"),
+                   if_eq("if_send", rp("send"), "yes", "11b CONTROL: send the talk link only when a chat was given",
+                         [call_vps("send_link", "/dojo/notify", rp("notify_body_json"),
+                                   "11c ACTION: send Alf the talk link on Telegram (chat 1 = test, never sent)")])])
+    ret = BR.api_return(0, "200", "ok", DRILL_OUT,
+                        {"status": rp("status"), "drill_id": pp("drill_id"), "level": pp("level"), "rounds": pp("rounds"),
+                         "brief": fo("brief"), "talk_url": rp("talk_url"), "error": rp("error")},
+                        "12 RESPONSE: the talk link, or the reason it failed")
+    ret.update(**{"as": "return_ok"}, uuid="dj-d-return-ok")
+    msg = "_dp('{\"pill_type\":\"output\",\"provider\":\"catch\",\"line\":\"catch_errors\",\"path\":[\"message\"]}')"
+    bad = BR.api_return(0, "200", "ok", DRILL_OUT, {"status": "failed", "error": "=" + msg + ".to_s[0, 500]"},
+                        "On error: answer 200 failed + the reason (G29), then fail the job")
+    bad.update(**{"as": "return_failed"}, uuid="dj-d-return-failed")
+    catch = {"keyword": "catch", "as": "catch_errors", "uuid": "dj-d-catch-errors", "skip": False,
+             "input": {"max_retry_count": 0, "retry_interval": 2}, "extended_input_schema": [], "extended_output_schema": [],
+             "block": [bad, stop("stop_failed", "=('Dojo drill failed: ' + " + msg + ".to_s)[0, 900]",
+                                 "Then fail the job so the daily Health check sees it")]}
+    tryb = {"keyword": "try", "as": "try_pipeline", "uuid": "dj-d-try-pipeline", "skip": False, "input": {},
+            "comment": "Monitor the pipeline; on an unexpected error answer 200 failed with the reason.",
+            "extended_input_schema": [], "extended_output_schema": [], "block": [rc, rs, prep, ok, resp, store, ret, catch]}
+    trig["block"] = [tryb]
+    number(trig)
+    return {"name": DRILL[0], "private": True, "concurrency": 1, "version": 1,
+            "description": "Disco Dojo drill: POST /drill {level, area?, rounds?}. Python picks Workato products from the docs-based "
+                           "catalogue (spaced repetition); one AI call writes a buyer scenario per product; Python drops give-aways and "
+                           "loads a quizmaster into the ElevenLabs voice agent; returns the talk link. Source: ~/workato/discovery-dojo.",
+            "code": trig,
+            "config": [{"account_id": None, "keyword": "application", "provider": "workato_api_platform"},
+                       {"account_id": None, "keyword": "application", "provider": "py_eval"},
+                       {"keyword": "application", "name": "workato_db_table", "provider": "workato_db_table", "skip_validation": False, "account_id": None},
+                       {"account_id": GW_CONN, "keyword": "application", "provider": "rest", "skip_validation": False},
+                       ledger.FN_CONFIG]}
+
+
 # ---------------------------------------------------------------- [DJ] WH | Disco Dojo | Score call
 def webhook_trigger():
     turn = {"name": "transcript", "type": "array", "of": "object", "optional": True, "label": "Transcript", "properties": [
@@ -322,6 +409,7 @@ def score_recipe():
     wh = lambda *p: dp("workato_webhooks", "call_ended", *p)
     rr = read_table("read_rubric", "dojo_rubric", "1 ACTION: read the house-style rubric (dojo_rubric; edit the rules there)")
     rp = read_table("read_prospects", "dojo_prospects", "2 ACTION: read the prospects (the newest ready one is this call's buyer)")
+    rd = read_table("read_drills", "dojo_drills", "2b ACTION: read the drills (a drill call is marked against the newest ready one)")
     prep = py_step("prep", "3 DETERMINISTIC: guard (secret, transcript event, our agent), pick the prospect, count talk ratio, open vs "
                    "closed, stacked questions, first product mention, longest monologue; build the ONE judging request", "score_prep.py",
                    {"params_json": "=" + wh("params") + ".to_json", "secret": SECRET, "event_type": "#{" + wh("payload", "type") + "}",
@@ -332,8 +420,10 @@ def score_recipe():
                     "prospects_json": "=" + dp("workato_db_table", "read_prospects", "records") + ".to_json",
                     "prospects_cols_json": json.dumps(cols("dojo_prospects")),
                     "rubric_json": "=" + dp("workato_db_table", "read_rubric", "records") + ".to_json",
-                    "rubric_cols_json": json.dumps(cols("dojo_rubric"))},
-                   ["allowed", "reason", "test", "chat", "conversation_id", "prospect_id", "company", "persona", "duration",
+                    "rubric_cols_json": json.dumps(cols("dojo_rubric")),
+                    "drills_json": "=" + dp("workato_db_table", "read_drills", "records") + ".to_json",
+                    "drills_cols_json": json.dumps(cols("dojo_drills"))},
+                   ["allowed", "reason", "test", "mode", "rounds_json", "chat", "conversation_id", "prospect_id", "company", "persona", "duration",
                     "metrics_json", "metrics_text", "request_json", "transcript_text", "pains_json", "created"])
     p = lambda k: py("prep", k)
     gw = gateway_step("ask_gateway", dp("py_eval", "prep", "output", "request_json"),
@@ -343,7 +433,8 @@ def score_recipe():
                   "score_finish.py",
                   {"gateway_body": "=" + dp("rest", "ask_gateway", "body") + ".to_json", "transcript_text": p("transcript_text"),
                    "pains_json": p("pains_json"), "metrics_json": p("metrics_json"), "metrics_text": p("metrics_text"),
-                   "persona": p("persona"), "company": p("company"), "chat": p("chat")},
+                   "persona": p("persona"), "company": p("company"), "chat": p("chat"), "mode": p("mode"),
+                   "rounds_json": p("rounds_json")},
                   ["ok", "error", "scores_json", "overall", "pains_uncovered", "fixes", "best_quote", "worst_quote", "scorecard",
                    "notify_body_json", "steps_json"])
     fo = lambda k: py("finish", k)
@@ -362,10 +453,10 @@ def score_recipe():
     gate = if_eq("if_allowed", p("allowed"), "yes", "4 CONTROL: only a real transcript from our agent, with the secret, gets scored",
                  [gw, fin, notify, store, lg])   # notify BEFORE store: Alf gets his scorecard even if the store fails
     trig = webhook_trigger()
-    trig["block"] = [rr, rp, prep, gate]
+    trig["block"] = [rr, rp, rd, prep, gate]
     number(trig)
     return {"name": SCORE[0], "private": True, "concurrency": 1, "version": 1,
-            "description": "Disco Dojo: ElevenLabs post-call webhook in. Python counts what has one right answer (talk ratio, "
+            "description": "Disco Dojo: ElevenLabs post-call webhook in. Drill calls (17 Dec) are marked round by round against the hidden answers. Python counts what has one right answer (talk ratio, "
                            "questions, stacking, first product mention); one AI call scores the call against Alf's house-style rules; "
                            "Python checks the quotes and sends the scorecard on Telegram. Source: ~/workato/discovery-dojo.",
             "code": trig,
@@ -454,10 +545,13 @@ if __name__ == "__main__":
     w(PROSPECT[1], AIF.wrap(prospect_recipe()))
     w(SCORE[1], AIF.wrap(score_recipe()))
     w(WEEKLY[1], weekly_recipe())
+    w(DRILL[1], AIF.wrap(drill_recipe()))
     w(GWATCH[1], gateway_watch_recipe())   # deliberately not AIF.wrap: the probe must see the gateway's real answer
     grp = {"folder": "", "name": GROUP[0], "zip_name": GROUP[1]}
     w(GROUP[1], {"description": "Bob: Disco Dojo (practice discovery calls)", "handle": "dojo-v1", "name": GROUP[0], "soap": False,
                  "soap_config": None, "use_prefix": True, "version": "1.0"})
     w("new_prospect.api_endpoint.json", {"api_group_id": grp, "legacy": False, "method": "POST", "name": "New prospect", "path": "prospect",
                                          "recipe_id": {"folder": "", "name": PROSPECT[0], "zip_name": PROSPECT[1]}, "validate_request": False})
+    w("new_drill.api_endpoint.json", {"api_group_id": grp, "legacy": False, "method": "POST", "name": "New drill", "path": "drill",
+                                       "recipe_id": {"folder": "", "name": DRILL[0], "zip_name": DRILL[1]}, "validate_request": False})
     print("wrote", OUT, VPS[1], PROSPECT[1], SCORE[1], WEEKLY[1])

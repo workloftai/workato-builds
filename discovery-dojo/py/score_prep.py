@@ -43,8 +43,52 @@ def _qtype(sentence):
     return "other"
 
 
+def _drill(input, turns, out):
+    """The newest drill loaded before this call; one request that marks every round against the hidden answers."""
+    drills = sorted(_rows(input.get("drills_json"), input.get("drills_cols_json")), key=lambda d: d.get("created") or "", reverse=True)
+    drills = [d for d in drills if d.get("status") == "ready"]
+    if not drills:
+        out["reason"] = "drill call but no drill on file"
+        return out
+    d = drills[0]
+    try:
+        rounds = json.loads(d.get("rounds_json") or "[]")
+    except Exception:
+        rounds = []
+    if not rounds:
+        out["reason"] = "drill has no rounds"
+        return out
+    dur = float(input.get("duration") or 0) or float(turns[-1].get("time_in_call_secs") or 0)
+    lines = [f"[{_mmss(t.get('time_in_call_secs'))}] {'SELLER' if t.get('role') == 'user' else 'QUIZMASTER'}: "
+             f"{' '.join(str(t['message']).split())}" for t in turns]
+    transcript = "\n".join(lines)
+    key = "\n".join(f"Round {r['round']}: correct product = {r['product']} ({r.get('what_it_does', '')[:300]})"
+                     + (f"; a close alternative that earns at most partly = {r['near_miss']}" if r.get("near_miss") else "")
+                     + f"\n  Scenario: {r['scenario']}" for r in rounds)
+    system = (
+        "You mark a sales practice drill. A QUIZMASTER read scenarios aloud; after each one the SELLER named the Workato product they "
+        "think fits and why. Mark only the SELLER's answers, only from the transcript. For each round: right = the seller named the "
+        "correct product (or an unmistakable description of it, allowing for speech-to-text mangling of product names); partly = "
+        "the right product family or a close alternative, or the right product with a wrong reason; missed = wrong, no answer or "
+        "skipped. If a round was never reached, mark it missed with answer \"not reached\".\n\n"
+        f"Answer key:\n{key}\n\n"
+        "Return ONLY a JSON object, no code fences: {\"rounds\": [{\"round\": number, \"answer\": the seller's answer in at most "
+        "12 words, \"verdict\": \"right\" or \"partly\" or \"missed\", \"why\": one sentence on why the correct product fits, in plain "
+        "words}], \"summary\": two sentences, direct and encouraging, naming the pattern in what they missed}. British English, no "
+        "em-dashes.")
+    req = {"model": "alf-builds", "max_tokens": 2500, "reasoning_effort": "low",
+           "messages": [{"role": "system", "content": system}, {"role": "user", "content": "Transcript:\n" + transcript[:30000]}]}
+    out.update(allowed="yes", mode="drill", prospect_id=d.get("drill_id") or "", company="Solution drill",
+               persona=f"Level {d.get('level') or '?'}", duration=str(int(dur)), rounds_json=json.dumps(rounds),
+               metrics_json=json.dumps({"duration": _mmss(dur), "duration_secs": int(dur), "rounds": len(rounds),
+                                        "level": d.get("level") or ""}),
+               metrics_text=f"{len(rounds)} rounds, level {d.get('level')}, {_mmss(dur)}", transcript_text=transcript,
+               request_json=json.dumps(req))
+    return out
+
+
 def main(input):
-    out = {"allowed": "no", "reason": "", "test": "no", "chat": "", "conversation_id": "", "prospect_id": "", "company": "",
+    out = {"allowed": "no", "reason": "", "test": "no", "mode": "prospect", "rounds_json": "[]", "chat": "", "conversation_id": "", "prospect_id": "", "company": "",
            "persona": "", "duration": "0", "metrics_json": "{}", "metrics_text": "", "request_json": "", "transcript_text": "",
            "pains_json": "[]", "created": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")}
     try:
@@ -70,6 +114,10 @@ def main(input):
     if len([t for t in turns if t.get("role") == "user"]) < 2:
         out["reason"] = "call too short to score (fewer than 2 seller turns)"
         return out
+    # 17 Dec: a solution-matching drill (the quizmaster's first words always start "Disco Dojo drill") is marked, not coached
+    first_agent = next((str(t["message"]) for t in turns if t.get("role") != "user"), "")
+    if first_agent.strip().lower().startswith("disco dojo drill"):
+        return _drill(input, turns, out)
     # the prospect: the newest one loaded into the agent before this call started
     pros = _rows(input.get("prospects_json"), input.get("prospects_cols_json"))
     pros = [p for p in pros if p.get("status") == "ready"]

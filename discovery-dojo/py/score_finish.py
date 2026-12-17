@@ -38,9 +38,72 @@ def _clean(s):
     return re.sub(r"\s*(—|-{2,3})\s*", ", ", str(s or "")).replace("–", "-").replace("*", "").strip()
 
 
+VERDICT = {"right": ("✅", 100), "partly": ("🟡", 50), "missed": ("❌", 0)}
+
+
+def _drill(input, out):
+    """17 Dec: solution-matching drill. The AI marks each round; Python checks the rounds, scores, and writes the scorecard.
+    scores_json = {card_id: 0|50|100}, which the next drill reads for spaced repetition."""
+    pt = ct = 0
+    try:
+        rounds = json.loads(input.get("rounds_json") or "[]")
+        gb = input.get("gateway_body")
+        body = json.loads(gb) if isinstance(gb, str) else (gb or {})
+        content = body["choices"][0]["message"]["content"]
+        u = body.get("usage") or {}
+        pt, ct = int(u.get("prompt_tokens") or 0), int(u.get("completion_tokens") or 0)
+        c = _json(content)
+        marks = {}
+        for m in c.get("rounds") or []:
+            try:
+                marks[int(m.get("round"))] = m
+            except Exception:
+                pass
+        scores, lines, missed = {}, [], []
+        for r in rounds:
+            m = marks.get(int(r["round"])) or {"verdict": "missed", "answer": "not marked", "why": ""}
+            v = str(m.get("verdict") or "missed").strip().lower()
+            v = v if v in VERDICT else "missed"
+            icon, pts = VERDICT[v]
+            scores[r["card_id"]] = pts
+            if v != "right":
+                missed.append(r["product"])
+            ans = _clean(m.get("answer"))[:90]
+            lines.append(f"{icon} {r['round']}. {r['product']}" + (f" (you said: {ans})" if ans and v != "right" else "")
+                         + (f"\n   {_clean(m.get('why'))[:220]}" if m.get("why") else ""))
+        right = sum(1 for p in scores.values() if p == 100)
+        part = sum(1 for p in scores.values() if p == 50)
+        overall = round(sum(scores.values()) / len(scores)) if scores else 0
+        meta = json.loads(input.get("metrics_json") or "{}")
+        card = ["🥋 Disco Dojo drill scorecard", f"{input.get('persona') or ''}, {len(rounds)} rounds, {meta.get('duration', '?')}", "",
+                f"Score: {overall}/100. Right {right}, partly {part}, missed {len(rounds) - right - part}.", ""] + lines
+        if missed:
+            card += ["", "Coming up more often next time: " + ", ".join(missed)]
+        if c.get("summary"):
+            card += ["", _clean(c["summary"])]
+        text = "\n".join(card)[:3900]
+        out.update(ok="yes", scores_json=json.dumps(scores), overall=str(overall), pains_uncovered=f"{right}/{len(rounds)}",
+                   fixes=json.dumps([{"round": r["round"], "product": r["product"]} for r in rounds if scores.get(r["card_id"]) != 100]),
+                   scorecard=text)
+    except Exception as e:
+        out["error"] = f"drill marking failed: {e}"[:300]
+        out["scorecard"] = "🥋 Disco Dojo: I got your drill but couldn't mark it this time (" + out["error"] + ")."
+    out["notify_body_json"] = json.dumps({"chat_id": input.get("chat") or "", "text": out["scorecard"]})
+    out["steps_json"] = json.dumps([
+        {"n": 1, "name": "Guard, spot the drill, build the marking request (Python)", "role": "WORKFLOW",
+         "chars_in": len(str(input.get("transcript_text") or ""))},
+        {"n": 2, "name": "Mark each round against the hidden answers (Model Gateway)", "role": "AI", "ai_prompt_tokens": pt,
+         "ai_completion_tokens": ct},
+        {"n": 3, "name": "Check the rounds, score, write the scorecard (Python)", "role": "WORKFLOW", "chars_out": len(out["scorecard"])},
+        {"n": 4, "name": "Store the session + send the scorecard on Telegram", "role": "ACTION"}])
+    return out
+
+
 def main(input):
     out = {"ok": "no", "error": "", "scores_json": "{}", "overall": "", "pains_uncovered": "", "fixes": "", "best_quote": "",
            "worst_quote": "", "scorecard": "", "notify_body_json": "", "steps_json": "[]"}
+    if input.get("mode") == "drill":
+        return _drill(input, out)
     seller = _norm(" ".join(l.split(": ", 1)[1] for l in str(input.get("transcript_text") or "").splitlines()
                             if "] SELLER: " in l))
     real = lambda q: bool(q) and len(_norm(q)) >= 8 and _norm(q) in seller

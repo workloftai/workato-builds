@@ -31,7 +31,8 @@ def _avg(xs):
 
 
 def main(input):
-    rows = [r for r in _rows(input.get("sessions_json"), input.get("sessions_cols_json")) if r.get("chat") != "1" and r.get("overall")]
+    rows = [r for r in _rows(input.get("sessions_json"), input.get("sessions_cols_json")) if r.get("chat") != "1" and r.get("overall")
+            and not str(r.get("prospect_id") or "").startswith("d-")]   # drills (d-) have their own scores, not house rules
     cut = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%Y-%m-%d %H:%M")
     week = [r for r in rows if (r.get("created") or "") >= cut]
     before = [r for r in rows if (r.get("created") or "") < cut]

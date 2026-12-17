@@ -66,12 +66,23 @@ def agent(req):
     if not key:
         return {"status": "failed", "error": "ElevenLabs key not found on the VPS"}
     gender = str(req.get("gender") or "").lower()
-    cfg = {"agent": {"prompt": {"prompt": prompt[:20000]}, "first_message": first[:600]}}
-    voice = pick_voice(gender, req.get("accent") or COUNTRY_ACCENT.get(str(req.get("country") or "").strip().lower()))
-    if voice:
-        cfg["tts"] = {"voice_id": voice["voice_id"]}
-    s, r = _call("PATCH", f"https://api.elevenlabs.io/v1/convai/agents/{aid}", {"conversation_config": cfg},
-                 {"xi-api-key": key})
+    accent = req.get("accent") or COUNTRY_ACCENT.get(str(req.get("country") or "").strip().lower())
+    # 17 Dec: a pool voice the account can't use (shared-library voice not added) answers 400 voice_not_found; try another,
+    # then the fixed pair, so one bad pool entry never blocks a call
+    tried = set()
+    for attempt in range(4):
+        cfg = {"agent": {"prompt": {"prompt": prompt[:20000]}, "first_message": first[:600]}}
+        voice = pick_voice(gender, accent) if attempt < 3 else ({"voice_id": VOICES[gender], "name": "fixed", "accent": "american"}
+                                                                if gender in VOICES else None)
+        if voice and voice["voice_id"] in tried and attempt < 3:
+            continue
+        if voice:
+            tried.add(voice["voice_id"])
+            cfg["tts"] = {"voice_id": voice["voice_id"]}
+        s, r = _call("PATCH", f"https://api.elevenlabs.io/v1/convai/agents/{aid}", {"conversation_config": cfg},
+                     {"xi-api-key": key})
+        if not (s == 400 and "voice_not_found" in str(r)):
+            break
     if s >= 300:
         return {"status": "failed", "agent_id": aid, "error": f"ElevenLabs PATCH {s}: {str(r)[:300]}"}
     return {"status": "ok", "agent_id": aid, "talk_url": TALK.format(aid),

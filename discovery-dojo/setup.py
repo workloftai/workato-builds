@@ -64,7 +64,11 @@ TABLES = {"dojo_rubric": S("key", "rule", "good_looks_like", "position"),
                              "overall", "pains_uncovered", "fixes", "best_quote", "worst_quote", "scorecard", "transcript", "chat",
                              "ai_path", "job_id"),
           # 17 Dec: state for [GW] SCH | Model Gateway watch (one row = the day the gateway came back; then the watch goes quiet)
-          "gateway_watch": S("back_at", "status_code", "job_id")}
+          "gateway_watch": S("back_at", "status_code", "job_id"),
+          # 17 Dec: solution-matching drill. dojo_catalogue = the Solution Mapper product cards (seeded by drill_seed.py);
+          # dojo_drills = each drill's scenarios with the hidden answers (the scorer reads the newest)
+          "dojo_catalogue": S("card_id", "name", "category", "one_liner", "problems", "signals", "pairs_with", "caveats", "give_aways"),
+          "dojo_drills": S("drill_id", "created", "level", "area", "rounds_json", "status", "job_id")}
 for name, schema in TABLES.items():
     if name in st:
         continue

@@ -2,7 +2,7 @@
 
 Practise discovery calls out loud: one AI call invents a fictional buyer, you talk to them by voice, and when you hang up a scorecard arrives. Counts by code, one AI call to judge against your own discovery rules, every quote checked against the transcript.
 
-4 recipes, 41 steps: 4 AI, 6 formula/Python, 17 action, 14 control (4 probabilistic, 37 deterministic).
+4 recipes, 42 steps: 4 AI, 6 formula/Python, 18 action, 14 control (4 probabilistic, 38 deterministic).
 
 _Generated from the recipe JSON by `tools/docgen.py`._
 
@@ -50,7 +50,7 @@ Disco Dojo: POST /prospect {product, industry, difficulty}. One AI call invents 
 
 ## [DJ] WH | Disco Dojo | Score call
 
-Disco Dojo: ElevenLabs post-call webhook in. Python counts what has one right answer (talk ratio, questions, stacking, first product mention); one AI call scores the call against Alf's house-style rules; Python checks the quotes and sends the scorecard on Telegram.
+Disco Dojo: ElevenLabs post-call webhook in. Drill calls (17 Dec) are marked round by round against the hidden answers. Python counts what has one right answer (talk ratio, questions, stacking, first product mention); one AI call scores the call against Alf's house-style rules; Python checks the quotes and sends the scorecard on Telegram.
 
 **Starts as:** workato_webhooks `new_event`
 **Input:** none  
@@ -61,16 +61,17 @@ Disco Dojo: ElevenLabs post-call webhook in. Python counts what has one right an
 |---|---|---|---|
 | 1 | ACTION | Data table: read rows · dojo_rubric | read the house-style rubric (dojo_rubric; edit the rules there) |
 | 2 | ACTION | Data table: read rows · dojo_prospects | read the prospects (the newest ready one is this call's buyer) |
-| 3 | FORMULA | Python code | guard (secret, transcript event, our agent), pick the prospect, count talk ratio, open vs closed, stacked questions, first product mention, longest monologue; build the ONE judging request |
-| 4 | CONTROL | If | CONTROL: only a real transcript from our agent, with the secret, gets scored |
-| 5 | CONTROL | &nbsp;&nbsp;Monitor (try) | Model Gateway first, AI by Workato if it fails (ai_fallback.py) |
-| 6 | AI | &nbsp;&nbsp;&nbsp;&nbsp;HTTP request · Model Gateway /v1/chat/completions | score the call against the house rules; pains uncovered, best and worst moment, 3 fixes |
-| 7 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;On error |  |
-| 8 | AI | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;AI by Workato | FALLBACK (AI by Workato): only runs if 'ask_gateway' (Model Gateway) failed. Same chat request. |
-| 9 | FORMULA | &nbsp;&nbsp;Python code | parse the scores, drop any quote not in the transcript, overall score, write the scorecard |
-| 10 | ACTION | &nbsp;&nbsp;Call recipe function (waits) · [DJ] LF | Disco Dojo | VPS call | send Alf the scorecard on Telegram (Bob's bot, on the VPS; chat 1 = test, never sent) |
-| 11 | ACTION | &nbsp;&nbsp;Data table: add row · dojo_sessions | store the session in dojo_sessions (metrics, scores, fixes, transcript) |
-| 12 | ACTION | &nbsp;&nbsp;Call recipe function (async) · [CMN] RF | Build Ledger | Log run | log this job to the Build Ledger (async) |
+| 3 | ACTION | Data table: read rows · dojo_drills | 2b ACTION: read the drills (a drill call is marked against the newest ready one) |
+| 4 | FORMULA | Python code | guard (secret, transcript event, our agent), pick the prospect, count talk ratio, open vs closed, stacked questions, first product mention, longest monologue; build the ONE judging request |
+| 5 | CONTROL | If | CONTROL: only a real transcript from our agent, with the secret, gets scored |
+| 6 | CONTROL | &nbsp;&nbsp;Monitor (try) | Model Gateway first, AI by Workato if it fails (ai_fallback.py) |
+| 7 | AI | &nbsp;&nbsp;&nbsp;&nbsp;HTTP request · Model Gateway /v1/chat/completions | score the call against the house rules; pains uncovered, best and worst moment, 3 fixes |
+| 8 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;On error |  |
+| 9 | AI | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;AI by Workato | FALLBACK (AI by Workato): only runs if 'ask_gateway' (Model Gateway) failed. Same chat request. |
+| 10 | FORMULA | &nbsp;&nbsp;Python code | parse the scores, drop any quote not in the transcript, overall score, write the scorecard |
+| 11 | ACTION | &nbsp;&nbsp;Call recipe function (waits) · [DJ] LF | Disco Dojo | VPS call | send Alf the scorecard on Telegram (Bob's bot, on the VPS; chat 1 = test, never sent) |
+| 12 | ACTION | &nbsp;&nbsp;Data table: add row · dojo_sessions | store the session in dojo_sessions (metrics, scores, fixes, transcript) |
+| 13 | ACTION | &nbsp;&nbsp;Call recipe function (async) · [CMN] RF | Build Ledger | Log run | log this job to the Build Ledger (async) |
 
 ## [DJ] SCH | Disco Dojo | Weekly progress
 
