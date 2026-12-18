@@ -13,7 +13,7 @@ FIX = {
     "service:down": "Restart it (render service: ~/workato/animate-story-poc/render-service/run.sh) and check its /health; every job that needs it fails until then.",
     "check:stale": "The daily check did not run: check its cron line and the bob-bg job log.",
     "check:found": "Another daily check found a problem: its own alert or email has the detail and the fix.",
-    "connector": "Bob owns the fix (board item [ALERT connectors]). Expired Google or MCP sign-in: Bob sends Alf a fresh consent link to tap on his phone. TRMNL Strava stuck: re-auth Strava + Force Refresh on the My Activity plugin. Usage feed stale: check ~/workloft-statusline/statusline.py.",
+    "connector": "Bob owns the fix (board item [ALERT connectors]). Expired Google or MCP sign-in: Bob sends Alf a fresh consent link to tap on his phone. Usage feed stale: check ~/workloft-statusline/statusline.py.",
     "key": "Bob switches every job listed to the fallback named (a provider that answered today), keeps the old one second in its chain, tests a real run, then tells Alf what moved. Topping the key up is optional, not the fix.",
     "keylog": "A job log hit a credit or expiry error in the last 24 h: Bob finds which key it used and switches it (see the key rows).",
     "recipe:flaky": "It recovered, but failed several times in 24 h: read the failed jobs (wk recipes jobs <id>) before it fails for good.",
