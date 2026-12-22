@@ -77,7 +77,7 @@ def py_step(num, alias, comment, code_file, inputs, outs):
     out_schema = [f(n) for n in outs]
     return {"number": num, "keyword": "action", "provider": "py_eval", "name": "invoke_custom_py_code", "as": alias,
             "comment": comment,
-            "input": {"name": alias.replace("_", " ").capitalize(), "code": open(os.path.join(HERE, "py", code_file)).read(),
+            "input": {"name": alias.replace("_", " ").capitalize(), "code": open(os.path.join(HERE, "py", code_file)).read().replace("__CAPTION_EXAMPLES__", json.dumps(json.load(open(os.path.join(HERE, "caption_examples.json"))), ensure_ascii=False)),
                       "code_input": {"schema": json.dumps(in_schema), "data": inputs},
                       "code_output_schema_json": json.dumps(out_schema)},
             "extended_input_schema": [{"control_type": "form-schema-builder", "label": "Input fields", "name": "code_input",

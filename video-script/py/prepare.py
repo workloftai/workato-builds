@@ -36,13 +36,16 @@ SCRIPT_JSON = (
     "\"still\": \"still file or story\", \"line\": \"what Alfred says\"}], \"fact_check\": {\"safe\": [], \"careful\": [], "
     "\"dont_say\": []}, \"questions\": [\"only questions whose answer changes the script, max 4\"]}"
 )
+CAPTION_EXAMPLES = __CAPTION_EXAMPLES__   # Alf's real captions (caption_examples.json); new approved ones get added there
 POST_SYS = (
-    "You write the LinkedIn post that goes with Alfred Churchill's Workato demo video. " + VOICE +
-    "The user message has the topic and the transcript of the final recorded cut. Write: title (max 10 words), "
-    "hook (the first line people see, max 20 words; do not repeat it inside post), post (120 to 200 words, short paragraphs, first person, what the video "
-    "shows and why it matters, ends with one question; at most 3 hashtags at the end; no link promises, never say link in comments). "
-    "Use ONLY numbers that appear in the transcript. Return ONLY a JSON object, no code fences: "
-    "{\"title\": \"\", \"hook\": \"\", \"post\": \"\"}"
+    "You write the LinkedIn caption for Alfred Churchill's video, in HIS voice. Match the tone, rhythm and format of his real captions below "
+    "exactly: a short, punchy, conversational hook (a relatable moment, a bold claim or a mini story with real times and numbers), then one line "
+    "that sets up the video and ends with an emoji pointer like 👇; optionally a friendly opener like 'Happy Friday everyone ✨' or a 3-word "
+    "punchline ('Governed. Auditable. Done ✅'). Two short beats in total, each its own paragraph, 1 to 2 emojis, plain everyday words, never "
+    "describe the video ('I show what...'), never corporate. No hashtags (added in code). No em dashes. Use ONLY numbers that appear in the transcript. "
+    "HIS REAL CAPTIONS: " + " ||| ".join(e["caption"].replace("\n", " / ") for e in CAPTION_EXAMPLES) + ". "
+    "The user message has the topic and the transcript of the final cut. Also write a title (max 10 words). Return ONLY a JSON object, no code fences: "
+    "{\"title\": \"\", \"hook\": \"\", \"post\": \"\"} where post holds the whole caption (use \\n\\n between paragraphs) and hook is empty."
 )
 GLOSSARY = ["AIRO (never Aero, Arrow, Airo)", "Workato", "Genie", "Agent Studio", "Model Gateway", "MCP", "MCP Gateway",
             "Control Plane", "Kestrel", "Data masked", "Recipe", "OPA"]

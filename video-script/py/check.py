@@ -85,7 +85,15 @@ def main(input):
         return out
     if stage == "post":
         title, hook, post = dashes(ai.get("title")), dashes(ai.get("hook")), dashes(ai.get("post"))
-        full = hook + "\n\n" + post
+        # HOUSE RULE (Alf, 21 Dec 2026): short caption in Alf's voice (examples in caption_examples.json) + always "#agentic #ipaas".
+        body = re.sub(r"(?<!\w)#[A-Za-z]\w*", "", (hook + "\n\n" + post)).strip()
+        body = re.sub(r"\n{3,}", "\n\n", body)
+        words = len(body.split())
+        if words > 70:
+            checks.append(f"Caption is {words} words: Alf's captions are about 20 to 50. Trim it.")
+        if re.search(r"\bI (show|walk through|demonstrate)\b", body):
+            checks.append("Describes the video ('I show...'): rewrite as a hook, like his examples.")
+        full = body + "\n\n#agentic #ipaas"
         # SPELL CHECK (Alf, 7 Dec): speech-to-text mishears product names; flag them in the transcript AND the post.
         MISHEARD = {r"\b(Aero|Arrow|Airo|Aro)\b": "AIRO", r"\bWokato|Wakato|Okato|Bukato\b": "Workato", r"\bJeanie|Genie's\b": "Genie"}
         for pat, right in MISHEARD.items():
