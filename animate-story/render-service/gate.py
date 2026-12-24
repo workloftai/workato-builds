@@ -71,6 +71,7 @@ def _call(img_b64, beat_plan_text, sheet_note):
         headers={"x-api-key": os.environ["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01",
                  "content-type": "application/json"})
     out = json.loads(urllib.request.urlopen(req, timeout=120).read())
+    _ledger("render.gate", out)
     review = next((c.get("input", {}) for c in out.get("content", []) if c.get("type") == "tool_use"), {})
     usage = out.get("usage", {})
     return review, usage.get("input_tokens", 0) + usage.get("output_tokens", 0)
@@ -193,3 +194,15 @@ if __name__ == "__main__":
                            times=_times, parts=_parts or None,
                            closeups=job_closeups(os.path.dirname(os.path.abspath(sys.argv[1]))),
                            loop=_job_loop(os.path.dirname(os.path.abspath(sys.argv[1])))), indent=1))
+
+
+def _ledger(source, out):
+    """Log real API token usage for spend_watch (added 2026-12-23); never raises."""
+    try:
+        import sys as _s
+        if "/home/workloft/walt" not in _s.path:
+            _s.path.insert(0, "/home/workloft/walt")
+        import api_ledger
+        api_ledger.log(source, out)
+    except Exception:
+        pass
