@@ -1,17 +1,20 @@
 """Diagram Builder (28 Dec 2026, Alf: "Do me a workloft beautiful diagram ... Should be simple"). Routes for the Workato recipes in
 Alf Builds. The layout is drafted by ONE Model Gateway call in Workato and checked by Python there; this file only draws it,
 has the Graphics check recipe score it, and serves the PNG.
-  POST /diagram/render {run_id, spec, brief, brand, test}
+  POST /diagram/render {run_id, spec, brief, audience, notes, test}
        -> {status, png_url, png_path, verdict, min_score, scores_json, fixes_json, summary, error}
-       Draws the spec as a 1600x900 PNG (HTML + playwright, Workloft house style: ink #181818, one red #FA3E33 accent, system
-       font stack, red rule under the header, the W logo bottom right), saves it under jobs/diagram-<run_id>/, then calls the
-       Graphics check recipe (API, medium=document) with the brief and returns its verdict and scores. test=fail raises inside
-       the route on purpose (the recipe's catch path is proven with it).
+       Draws the spec (HTML + playwright, Workloft house style: ink #181818, one red #FA3E33 accent, system font stack, red rule,
+       the W logo bottom right). Portrait 1080x1350 by default (phones, LinkedIn); landscape 1600x900 when spec.format says so.
+       Portrait type is fitted to the free height in the browser; compact mode (no eyebrow, no subtitle) at 5-6 stages or when
+       the Graphics check's notes (notes) mention legibility. Then the Graphics check recipe (API, medium=document) scores it.
+       Idempotent per run: a second call for the same run_id (a transport retry) returns the stored result, never a second check.
+       test=fail raises inside the route on purpose (the recipe's catch path is proven with it).
   POST /diagram/start {run_id, brief, ...} / /diagram/finish {run_id, status, ...} / /diagram/result {run_id}
        The run's state, one JSON per run in ~/workato/diagram-builder/state (Workato data tables hit the 100-table cap on 28 Dec).
        start refuses a redraft of a redraft (one redraft at most).
   POST /diagram/error {error, recipe_id, job_id, run_id, test}
-       The Run recipe's catch block (WR2): bob-alert fail diagram-builder-run with the error, recipe URL and job URL.
+       The Run recipe's catch block (WR2): bob-alert fail diagram-builder-run with the error, recipe URL and job URL; marks the
+       run failed. Idempotent per job: a repeat call for the same job_id does not alert again.
        test=yes|fail only records the call in ~/workato/diagram-builder/forced_fail.log (a forced-fail test never pages Alfred).
   GET  /diagram/<24 hex>/diagram.png   the PNG (unguessable capability URL, like the deck GIFs).
 The spec is validated again here (shape only); the words were already enforced by the recipe's Python."""
@@ -134,70 +137,89 @@ h1{{font-size:66px;font-weight:700;letter-spacing:-.01em;line-height:1.08;max-wi
 PW, PH = 1080, 1350   # portrait: LinkedIn on a phone (the Graphics check asked for it on 28 Dec: 16:9 reads too small)
 
 
-def page_portrait(spec):
+def page_portrait(spec, compact=False):
+    """Portrait 1080x1350. Every size is a multiple of --s; draw() fits --s to the free height in the browser (largest scale that
+    leaves no overflow, 0.7 to 1.45), so 3 stages get big type and 6 stages still fit above the logo. compact (the Graphics check
+    said legibility): no eyebrow and no subtitle, so the stages get the room."""
     e = lambda s: html.escape(str(s or ""))
     st = spec["stages"]
     chips = [c for c in (spec.get("chips") or []) if str(c).strip()][:3]
     band = str(spec.get("band") or "").strip()
     thread = str(spec.get("thread") if spec.get("thread") is not None else "band")
     rail = bool(band) and thread == "band"   # the red thread: a rail down the right, every stage ticks into it, it ends in the log band
-    k = len(st)   # fewer stages -> roomier cards and bigger type, so the page never looks top-heavy
-    pad, lab_px, cap_px, ico_px = {3: (40, 46, 33, 60), 4: (30, 42, 31, 56)}.get(k, (17, 38, 28, 50))
     logo = base64.b64encode(open(LOGO, "rb").read()).decode()
     rows = []
     for i, s in enumerate(st):
-        rows.append(f'<div class="srow"><div class="ico">{_icon(s.get("icon"), ico_px, "#f2f2f2")}</div>'
+        rows.append(f'<div class="srow"><div class="ico">{_icon(s.get("icon"), 50, "#f2f2f2")}</div>'
                     f'<div class="txt"><div class="label">{e(s.get("label"))}</div><div class="cap">{e(s.get("caption"))}</div></div>'
                     + ('<div class="tick"></div>' if rail else '') + '</div>')
         if i < len(st) - 1:
-            red = thread == str(i)
-            rows.append(f'<div class="down{" red" if red else ""}"></div>')
+            rows.append(f'<div class="down{" red" if thread == str(i) else ""}"></div>')
     chips_html = "".join(f'<span class="chip">{e(c)}</span>' for c in chips)
-    sub = f'<div class="sub">{e(spec.get("subtitle"))}</div>' if spec.get("subtitle") else ""
+    sub = f'<div class="sub">{e(spec.get("subtitle"))}</div>' if spec.get("subtitle") and not compact else ""
+    eyebrow = "" if compact else '<div class="eyebrow">Workloft</div>'
     band_html = (f'<div class="band"><div class="bico">{_icon("log", 34, "#FA3E33")}</div><div class="btxt">{e(band)}</div></div>' if band else "")
+    S = lambda px: f"calc({px}px * var(--s))"
     return f"""<!doctype html><html><head><meta charset="utf-8"><style>
+:root{{--s:1}}
 *{{box-sizing:border-box;margin:0;padding:0}}
 body{{width:{PW}px;height:{PH}px;background:#181818;color:#f2f2f2;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;
-  padding:64px 72px 128px;display:flex;flex-direction:column;overflow:hidden;position:relative}}
-.eyebrow{{font-size:20px;letter-spacing:.18em;text-transform:uppercase;color:#9a9a9a;margin-bottom:16px}}
-h1{{font-size:68px;font-weight:700;letter-spacing:-.015em;line-height:1.05}}
-.sub{{font-size:31px;color:#b5b5b5;margin-top:16px;line-height:1.3}}
-.mid{{display:flex;align-items:center;gap:22px;margin:26px 0 30px}}
+  padding:64px 72px 132px;display:flex;flex-direction:column;overflow:hidden;position:relative}}
+.eyebrow{{font-size:20px;letter-spacing:.18em;text-transform:uppercase;color:#9a9a9a;margin-bottom:14px}}
+h1{{font-size:{S(62)};font-weight:700;letter-spacing:-.015em;line-height:1.05}}
+.sub{{font-size:{S(29)};color:#b5b5b5;margin-top:{S(14)};line-height:1.3}}
+.mid{{display:flex;align-items:center;gap:22px;margin:{S(24)} 0 {S(26)}}}
 .rule{{width:90px;height:5px;background:#FA3E33;flex:none}}
 .chips{{display:flex;gap:12px}}
-.chip{{font-size:26px;font-weight:600;letter-spacing:.03em;border:2px solid #FA3E33;border-radius:999px;padding:8px 22px}}
-.stack{{position:relative;flex:1;display:flex;flex-direction:column;justify-content:center;{'padding-right:64px;' if rail else ''}}}
-{'.stack:after{content:"";position:absolute;right:22px;top:var(--rt,50px);bottom:-40px;width:4px;background:#FA3E33}' if rail else ''}
-.srow{{position:relative;display:flex;align-items:center;gap:28px;background:#202020;border:1.5px solid #333;border-radius:12px;padding:{pad}px 28px}}
-.ico{{width:56px;flex:none;display:flex;justify-content:center}}
-.label{{font-size:{lab_px}px;font-weight:700;line-height:1.1}}
-.cap{{font-size:{cap_px}px;color:#b0b0b0;margin-top:6px;line-height:1.3}}
+.chip{{font-size:{S(24)};font-weight:600;letter-spacing:.03em;border:2px solid #FA3E33;border-radius:999px;padding:{S(7)} {S(20)}}}
+.stack{{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;{'padding-right:64px;' if rail else ''}}}
+{'.stack:after{content:"";position:absolute;right:22px;top:var(--rt,50px);bottom:calc(-30px * var(--s));width:4px;background:#FA3E33}' if rail else ''}
+.srow{{position:relative;flex:none;display:flex;align-items:center;gap:{S(26)};background:#202020;border:1.5px solid #333;border-radius:12px;padding:{S(16)} 28px}}
+.ico{{width:{S(56)};flex:none;display:flex;justify-content:center}}
+.ico svg{{width:{S(50)};height:{S(50)}}}
+.label{{font-size:{S(36)};font-weight:700;line-height:1.1}}
+.cap{{font-size:{S(27)};color:#b0b0b0;margin-top:{S(5)};line-height:1.28}}
 .tick{{position:absolute;right:-44px;top:50%;width:42px;height:4px;background:#FA3E33}}
 .tick:after{{content:"";position:absolute;left:-6px;top:-4px;width:12px;height:12px;border-radius:50%;background:#FA3E33}}
-.down{{flex:1;min-height:18px;max-height:64px;margin-left:56px;width:3px;background:#555}}
+.down{{flex:1 1 0;min-height:14px;max-height:64px;margin-left:{S(56)};width:3px;background:#555}}
 .down.red{{background:#FA3E33;width:4px}}
-.band{{margin-top:36px;background:#202020;border:1.5px solid #333;border-left:6px solid #FA3E33;border-radius:12px;display:flex;align-items:center;
-  gap:20px;padding:22px 28px}}
-.btxt{{font-size:33px;font-weight:700;line-height:1.2}}
+.band{{flex:none;margin-top:{S(30)};background:#202020;border:1.5px solid #333;border-left:6px solid #FA3E33;border-radius:12px;display:flex;align-items:center;
+  gap:20px;padding:{S(20)} 28px}}
+.btxt{{font-size:{S(31)};font-weight:700;line-height:1.2}}
 .logo{{position:absolute;right:72px;bottom:40px;width:64px;height:64px;border-radius:12px}}
 </style></head><body>
-<div class="eyebrow">Workloft</div><h1>{e(spec.get("title"))}</h1>{sub}
+{eyebrow}<h1>{e(spec.get("title"))}</h1>{sub}
 <div class="mid"><div class="rule"></div><div class="chips">{chips_html}</div></div>
 <div class="stack">{''.join(rows)}</div>{band_html}
 <img class="logo" src="data:image/png;base64,{logo}">
 </body></html>"""
 
 
-def draw(spec, path):
+FIT_JS = """() => {
+  const r = document.documentElement, b = document.body, st = document.querySelector('.stack');
+  // the rail's :after hangs below the stack on purpose, so measure the cards themselves, not scrollHeight
+  const rows = [...document.querySelectorAll('.srow')], downs = document.querySelectorAll('.down').length;
+  const need = () => rows.reduce((t, x) => t + x.offsetHeight, 0) + downs * 14;
+  const over = () => b.scrollHeight > b.clientHeight + 1 || (st && need() > st.clientHeight + 1);
+  let best = 0.7;
+  for (let s = 1.45; s >= 0.7; s -= 0.025) { r.style.setProperty('--s', s.toFixed(3)); if (!over()) { best = s; break; } }
+  r.style.setProperty('--s', best.toFixed(3));
+  return best;
+}"""
+
+
+def draw(spec, path, compact=False):
     portrait = str(spec.get("format") or "portrait") == "portrait"
     w, h = (PW, PH) if portrait else (W, H)
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
         b = p.chromium.launch()
         pg = b.new_page(viewport={"width": w, "height": h})
-        pg.set_content(page_portrait(spec) if portrait else page(spec), wait_until="load")
+        pg.set_content(page_portrait(spec, compact) if portrait else page(spec), wait_until="load")
+        scale = pg.evaluate(FIT_JS) if portrait else 1.0
         pg.screenshot(path=path, clip={"x": 0, "y": 0, "width": w, "height": h})
         b.close()
+    return scale
 
 
 def check(path, brief):
@@ -218,12 +240,22 @@ def render(req):
     errs = validate(spec)
     if errs:
         return {"status": "failed", "error": "spec rejected: " + "; ".join(errs)}
+    run_id = str(req.get("run_id") or "")
+    state = None
+    try:
+        state = _load(run_id)
+    except ValueError:
+        state = None
+    if state and isinstance(state.get("render"), dict):   # a retry of the same run: same answer, no second check
+        return dict(state["render"], note="stored result (idempotent per run)")
+    notes = str(req.get("notes") or "")
+    compact = len(spec.get("stages") or []) >= 5 or bool(re.search(r"legib|small|phone|wordy|too much|crowd|read", notes, re.I))
     rid = secrets.token_hex(12)
     d = os.path.join(OUT, f"diagram-{rid}")
     os.makedirs(d, exist_ok=True)
     path = os.path.join(d, "diagram.png")
     json.dump({"run_id": str(req.get("run_id") or ""), "spec": spec, "test": test}, open(os.path.join(d, "spec.json"), "w"), indent=1)
-    draw(spec, path)
+    scale = draw(spec, path, compact=compact)
     brief = (f"A simple one-image diagram for {str(req.get('audience') or 'LinkedIn readers')}. Brief: {str(req.get('brief') or '')[:600]} "
              "House style: dark #181818 background, one red #FA3E33 accent, white type, Workloft W logo bottom right. "
              "It must read in five seconds on a phone.")
@@ -232,9 +264,13 @@ def render(req):
     if gc.get("status") != "ok":
         return {"status": "failed", "png_url": f"{BASE_URL}/diagram/{rid}/diagram.png", "png_path": path,
                 "error": "graphics check: " + str(gc.get("error") or "no answer")[:300]}
-    return {"status": "ok", "png_url": f"{BASE_URL}/diagram/{rid}/diagram.png", "png_path": path, "verdict": gc.get("verdict", ""),
-            "min_score": str(gc.get("min_score", "")), "scores_json": gc.get("scores_json", "[]"), "fixes_json": gc.get("fixes_json", "[]"),
-            "summary": gc.get("summary", ""), "error": ""}
+    res = {"status": "ok", "png_url": f"{BASE_URL}/diagram/{rid}/diagram.png", "png_path": path, "verdict": gc.get("verdict", ""),
+           "min_score": str(gc.get("min_score", "")), "scores_json": gc.get("scores_json", "[]"), "fixes_json": gc.get("fixes_json", "[]"),
+           "summary": gc.get("summary", ""), "error": "", "compact": "yes" if compact else "no", "scale": f"{scale:.3f}"}
+    if state is not None:
+        state["render"] = res
+        _save(run_id, state)
+    return res
 
 
 def _sp(run_id):
@@ -306,14 +342,24 @@ def png_path(rid):
     return p if re.fullmatch(r"[a-f0-9]{24}", rid or "") and os.path.isfile(p) else None
 
 
+ALERTED = os.path.expanduser("~/workato/diagram-builder/state/alerted_jobs.json")
+
+
 def error(req):
     rid = str(req.get("run_id") or "")
+    jid0 = str(req.get("job_id") or "").strip()
+    seen = json.load(open(ALERTED)) if os.path.exists(ALERTED) else []
+    if jid0 and jid0 in seen:   # idempotent per job: a retried catch never alerts twice
+        return {"status": "ok", "alert": "already sent for this job", "error": ""}
     if re.fullmatch(r"dg-[A-Za-z0-9-]{3,40}", rid):   # the run shows as failed in Result, not stuck on running
         finish({"run_id": rid, "status": "failed", "error": str(req.get("error") or "")[:400]})
     if str(req.get("test") or "").strip().lower() in ("yes", "true", "1", "fail"):   # forced-fail tests: record, never page Alfred
         os.makedirs(os.path.dirname(FORCED_LOG), exist_ok=True)
         with open(FORCED_LOG, "a") as fh:
             fh.write(json.dumps({"at": datetime.now(timezone.utc).isoformat(), "route": "/diagram/error", "req": req}) + "\n")
+        if jid0:
+            os.makedirs(os.path.dirname(ALERTED), exist_ok=True)
+            json.dump((seen + [jid0])[-500:], open(ALERTED, "w"))
         return {"status": "ok", "alert": "recorded (test)", "error": ""}
     err = re.sub(r"\s+", " ", str(req.get("error") or "unknown error")).strip()[:400]
     rid, jid = str(req.get("recipe_id") or "").strip(), str(req.get("job_id") or "").strip()
@@ -324,6 +370,9 @@ def error(req):
     msg = f"Diagram Builder job failed: {err} | recipe {recipe_url} | job {job_url}"
     try:
         r = subprocess.run([BOB_ALERT, "fail", RUN_KEY, msg], capture_output=True, text=True, timeout=60)
+        if r.returncode == 0 and jid:
+            os.makedirs(os.path.dirname(ALERTED), exist_ok=True)
+            json.dump((seen + [jid])[-500:], open(ALERTED, "w"))
         return {"status": "ok" if r.returncode == 0 else "failed", "alert": "fail", "error": "" if r.returncode == 0 else f"bob-alert rc {r.returncode}"}
     except Exception as e:
         return {"status": "failed", "alert": "", "error": f"{type(e).__name__}: {e}"[:200]}

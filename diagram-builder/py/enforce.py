@@ -2,14 +2,29 @@ import json
 import re
 
 # Diagram Builder, Run step 4, DETERMINISTIC: read the model's JSON and enforce every rule with one right answer (H01):
-# word caps, 3-6 stages, icons from the fixed set, British spelling, no dashes as punctuation, no number the brief doesn't contain.
+# word caps (captions 4 to 8 words), 3-6 stages, icons from the fixed set, British spelling, no dashes or '--', no number or number
+# word the brief doesn't contain (whole tokens), no caption repeating its label.
 # Small things are fixed (spelling, dashes, unknown icon); anything else rejects the draft with the reasons (status needs_review).
 ICONS = {"inbox", "rules", "ai", "check", "output", "log", "clock", "coin", "person", "data", "chat", "doc"}
-UK = {"optimize": "optimise", "optimized": "optimised", "optimization": "optimisation", "organize": "organise", "organized": "organised",
-      "organization": "organisation", "analyze": "analyse", "analyzed": "analysed", "color": "colour", "colors": "colours",
-      "behavior": "behaviour", "favorite": "favourite", "center": "centre", "prioritize": "prioritise", "standardize": "standardise",
-      "summarize": "summarise", "recognize": "recognise", "visualize": "visualise", "catalog": "catalogue", "labeled": "labelled",
-      "modeling": "modelling", "canceled": "cancelled", "license": "licence", "defense": "defence", "judgment": "judgement"}
+UK_WORDS = {"color": "colour", "colors": "colours", "colored": "coloured", "center": "centre", "centers": "centres", "centered": "centred",
+            "behavior": "behaviour", "behaviors": "behaviours", "favor": "favour", "favorite": "favourite", "favorites": "favourites",
+            "honor": "honour", "labor": "labour", "neighbor": "neighbour", "humor": "humour", "flavor": "flavour", "rumor": "rumour",
+            "catalog": "catalogue", "dialog": "dialogue", "analog": "analogue", "license": "licence", "defense": "defence", "offense": "offence",
+            "judgment": "judgement", "labeled": "labelled", "labeling": "labelling", "modeling": "modelling", "modeled": "modelled",
+            "canceled": "cancelled", "canceling": "cancelling", "traveled": "travelled", "traveling": "travelling", "fulfill": "fulfil",
+            "enroll": "enrol", "program": "programme", "gray": "grey", "aluminum": "aluminium", "math": "maths", "check-in": "check-in"}
+UK_WORDS.pop("program")   # 'program' is correct British English for software; keep it
+# -ize / -ise families (verb, past, -ing, -s, -ation): utilize, realize, organize, optimize, prioritize, ...
+for stem in ("util", "real", "organ", "optim", "priorit", "standard", "summar", "recogn", "visual", "special", "minim", "maxim",
+             "categor", "custom", "author", "central", "normal", "final", "emphas", "apolog", "critic", "author", "synchron",
+             "monet", "capital", "character", "modern", "personal", "stabil", "digit", "automat", "operational", "industrial"):
+    for us_end, uk_end in (("ize", "ise"), ("ized", "ised"), ("izes", "ises"), ("izing", "ising"), ("ization", "isation"), ("izations", "isations")):
+        UK_WORDS[stem + us_end] = stem + uk_end
+UK_WORDS.pop("check-in")
+NUM_WORDS = {"two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen",
+             "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
+             "hundred", "hundreds", "thousand", "thousands", "million", "millions", "billion", "percent", "per cent", "dozen", "dozens",
+             "half", "double", "triple", "twice", "tenfold"}   # 'one' is left out on purpose: "one call", "one right answer" are not claims
 
 
 STOP = {"the", "and", "for", "with", "from", "into", "your", "our", "its", "are", "was", "all", "any", "one"}
@@ -21,11 +36,15 @@ def _stem(w):
 
 
 def _echo(label, caption):
-    """The label's main word(s) showing up again in the caption ('Request' / 'A request comes in'). Words under 3 letters
-    (AI) and filler words don't count; matching is on the first five letters, so checks / checked and judgement / judge... match."""
-    lw = {_stem(w) for w in label.split() if len(re.sub(r"[^a-z]", "", w.lower())) >= 3 and w.lower() not in STOP}
+    """The label's MAIN word (its longest word of 4+ letters, first on a tie) showing up again in the caption, matched on the first five
+    letters: 'Request' / 'A request comes in', 'Checks' / 'Checks run first', 'AI judgement' / 'One call for judgement'. Other shared
+    words are allowed ('Meet at cafe' / 'Riders gather at the cafe')."""
+    ws = [w for w in (re.sub(r"[^a-z]", "", x.lower()) for x in label.split()) if len(w) >= 4 and w not in STOP]
+    if not ws:
+        return ""
+    main = _stem(max(ws, key=len))
     for w in caption.split():
-        if _stem(w) in lw:
+        if _stem(w) == main:
             return re.sub(r"[^A-Za-z]", "", w)
     return ""
 
@@ -62,7 +81,7 @@ def _spec_from(txt):
 
 def main(input):
     out = {"ok": "no", "error": "", "spec_json": "", "render_body_json": "", "fixes": "0", "prompt_tokens": "0", "completion_tokens": "0",
-           "finish_json": ""}
+           "finish_json": "", "raw_chars": "0"}
     res = _run(input, out)
     if res["ok"] != "yes":   # a draft that breaks the rules is a result (needs_review), not a job failure
         res["finish_json"] = json.dumps({"run_id": str(input.get("run_id") or ""), "status": "needs_review", "error": res["error"],
@@ -72,7 +91,7 @@ def main(input):
 
 def _run(input, out):
     txt, pt, ct = _content(input.get("gateway_body"))
-    out.update(prompt_tokens=str(pt), completion_tokens=str(ct))
+    out.update(prompt_tokens=str(pt), completion_tokens=str(ct), raw_chars=str(len(txt or "")))
     spec = _spec_from(txt)
     if not isinstance(spec, dict):
         out["error"] = "the model's answer was not readable JSON"
@@ -85,9 +104,13 @@ def _run(input, out):
         s = " ".join(str(s or "").replace("\n", " ").split())
         t = re.sub(r"\s*[—–]\s*", ", ", s)   # em and en dashes as punctuation -> comma
         t = re.sub(r"\s+-\s+", ", ", t)
-        for us, uk in UK.items():
-            t = re.sub(rf"\b{us}\b", uk, t)
-            t = re.sub(rf"\b{us.capitalize()}\b", uk.capitalize(), t)
+        def uk(m):
+            w = m.group(0)
+            rep = UK_WORDS.get(w.lower())
+            if not rep:
+                return w
+            return rep.upper() if w.isupper() else rep.capitalize() if w[0].isupper() else rep
+        t = re.sub(r"[A-Za-z][A-Za-z-]*", uk, t)
         t = t.strip(" ,")
         if t != s:
             fixes += 1
@@ -96,11 +119,23 @@ def _run(input, out):
     def words(s):
         return len(s.split())
 
-    def nums_ok(s, where):
-        for n in re.findall(r"\d[\d,.]*", s):
-            if n.strip(",.") not in brief:
-                errs.append(f"{where}: '{n}' is not in the brief")
+    brief_nums = {n.strip(",.").replace(",", "") for n in re.findall(r"\d[\d,.]*", brief)}
+    brief_low = " " + re.sub(r"[^a-z ]", " ", brief.lower()) + " "
 
+    def nums_ok(s, where):
+        for n in re.findall(r"\d[\d,.]*", s):   # whole tokens: '20' does not pass because the brief says '2026'
+            if n.strip(",.").replace(",", "") not in brief_nums:
+                errs.append(f"{where}: '{n}' is not in the brief")
+        low = " " + re.sub(r"[^a-z% ]", " ", s.lower()) + " "
+        for w in NUM_WORDS:
+            if f" {w} " in low and f" {w} " not in brief_low:
+                errs.append(f"{where}: '{w}' is not in the brief")
+        if "%" in s and "%" not in brief and "percent" not in brief_low and "per cent" not in brief_low:
+            errs.append(f"{where}: a percentage the brief does not give")
+
+    raw = json.dumps(spec, ensure_ascii=False)
+    if "--" in raw:
+        errs.append("'--' used as punctuation")
     title, sub, band = clean(spec.get("title")), clean(spec.get("subtitle")), clean(spec.get("band"))
     if not title:
         errs.append("title missing")
@@ -124,8 +159,8 @@ def _run(input, out):
             ic, fixes = "doc", fixes + 1
         if not lab or words(lab) > 3:
             errs.append(f"stage {i + 1} label '{lab}' (1 to 3 words)")
-        if not 3 <= words(cap) <= 8:
-            errs.append(f"stage {i + 1} caption has {words(cap)} words (3 to 8)")
+        if not 4 <= words(cap) <= 8:
+            errs.append(f"stage {i + 1} caption has {words(cap)} words (4 to 8)")
         nums_ok(lab + " " + cap, f"stage {i + 1}")
         echo = _echo(lab, cap)
         if echo:
@@ -150,6 +185,7 @@ def _run(input, out):
         return out
     out["ok"] = "yes"
     out["render_body_json"] = json.dumps({"run_id": str(input.get("run_id") or ""), "spec": final, "brief": brief,
+                                          "notes": str(input.get("redraft_notes") or "")[:800],
                                           "audience": str(input.get("audience") or ""), "brand": "workloft",
                                           "test": str(input.get("test") or "no")})
     return out

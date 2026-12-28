@@ -2,7 +2,7 @@
 
 One AI call drafts a simple diagram's words and order as JSON; Python enforces the house rules (word caps, British spelling, no invented numbers); the VPS draws it in house style and the Graphics check recipe scores it. Only a diagram scoring 4/5 or more on every check passes; otherwise one redraft with the check's own fixes.
 
-4 recipes, 51 steps: 2 AI, 6 formula/Python, 21 action, 22 control (2 probabilistic, 49 deterministic).
+4 recipes, 60 steps: 2 AI, 9 formula/Python, 21 action, 28 control (2 probabilistic, 58 deterministic).
 
 _Generated from the recipe JSON by `tools/docgen.py`._
 
@@ -71,18 +71,27 @@ Diagram Builder: ONE Model Gateway call drafts a simple diagram's words as JSON;
 | 12 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;If | 5b CONTROL: render or check did not happen -> fail the job (catch alerts) |
 | 13 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | CONTROL: fail the job so the catch alerts |
 | 14 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (waits) · [ALF] LF | Diagram builder | VPS call | store the outcome (Result reads it) |
-| 15 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;If | CONTROL: tests never write a Build Ledger row |
-| 16 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (async) · [CMN] RF | Build Ledger | Log run | Build Ledger (async) |
-| 17 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Return result | RESPONSE: the outcome to the caller |
-| 18 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Else |  |
-| 19 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (waits) · [ALF] LF | Diagram builder | VPS call | 3c ACTION: the draft broke a rule: store needs_review with the reasons (a redraft can fix it) |
-| 20 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Return result | 3d RESPONSE: rejected draft, with the reasons |
-| 21 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Else |  |
-| 22 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (waits) · [ALF] LF | Diagram builder | VPS call | 1c ACTION: store refused, with the reason |
-| 23 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Return result | 1d RESPONSE: refused, with the reason |
-| 24 | CONTROL | &nbsp;&nbsp;On error | E CONTROL: on any error, notify then fail (WR2) |
-| 25 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (waits) · [ALF] LF | Diagram builder | VPS call | E1 ACTION: notify (WR2): bob-alert diagram-builder-run with the error, recipe URL and job URL; marks the run failed |
-| 26 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | E2 CONTROL: then stop with error so the daily Health check sees it |
+| 15 | FORMULA | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Python code | 6b DETERMINISTIC: did /diagram/finish store the outcome? |
+| 16 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;If | 6b CONTROL: not stored -> fail the job (catch alerts, marks it failed) |
+| 17 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | CONTROL: fail the job so the catch alerts |
+| 18 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;If | CONTROL: tests never write a Build Ledger row |
+| 19 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (async) · [CMN] RF | Build Ledger | Log run | Build Ledger (async) |
+| 20 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Return result | RESPONSE: the outcome to the caller |
+| 21 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Else |  |
+| 22 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (waits) · [ALF] LF | Diagram builder | VPS call | 3c ACTION: the draft broke a rule: store needs_review with the reasons (a redraft can fix it) |
+| 23 | FORMULA | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Python code | 3e DETERMINISTIC: did /diagram/finish store the outcome? |
+| 24 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;If | 3e CONTROL: not stored -> fail the job (catch alerts, marks it failed) |
+| 25 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | CONTROL: fail the job so the catch alerts |
+| 26 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Return result | 3d RESPONSE: rejected draft, with the reasons |
+| 27 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Else |  |
+| 28 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (waits) · [ALF] LF | Diagram builder | VPS call | 1c ACTION: store refused, with the reason |
+| 29 | FORMULA | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Python code | 1e DETERMINISTIC: did /diagram/finish store the outcome? |
+| 30 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;If | 1e CONTROL: not stored -> fail the job (catch alerts, marks it failed) |
+| 31 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | CONTROL: fail the job so the catch alerts |
+| 32 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Return result | 1d RESPONSE: refused, with the reason |
+| 33 | CONTROL | &nbsp;&nbsp;On error | E CONTROL: on any error, notify then fail (WR2) |
+| 34 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (waits) · [ALF] LF | Diagram builder | VPS call | E1 ACTION: notify (WR2): bob-alert diagram-builder-run with the error, recipe URL and job URL; marks the run failed |
+| 35 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | E2 CONTROL: then stop with error so the daily Health check sees it |
 
 ## [ALF] API | Diagram builder | Result
 

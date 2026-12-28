@@ -1,4 +1,5 @@
 import json
+import re
 
 # Diagram Builder, Run step 1, DETERMINISTIC: check the job can run (brief, brand), pick the format, trim the brief, build the ONE
 # Model Gateway request (H02). The layout rules the model follows are here; the ones with one right answer are enforced in enforce.py.
@@ -7,7 +8,7 @@ BRANDS = ["workloft"]   # only the Workloft renderer exists so far (Workato and 
 SYSTEM = ("You draft the content of ONE simple diagram as JSON. It is drawn by code in a fixed house style; you only choose the words, "
           "the order and the icons. The user message is the brief. Rules: "
           "title: at most 8 words, says the point, not the topic. subtitle: at most 14 words, optional. "
-          "stages: 3 to 6 steps in the order things happen, each {\"label\": at most 3 words, \"caption\": 3 to 8 words, aim for 6 or fewer, "
+          "stages: 3 to 6 steps in the order things happen, each {\"label\": at most 3 words, \"caption\": 4 to 8 words, aim for 6 or fewer, "
           "the caption says what happens or why it matters and never repeats the label's words (label Rules: caption 'formulas do anything "
           "with one right answer', not 'formulas handle the rules'), "
           "\"icon\": one of " + ", ".join(ICONS) + "}. "
@@ -46,6 +47,9 @@ def _run(input, out):
     user = f"Brief: {brief}\nAudience: {aud or 'busy readers'}\nFormat: {fmt}"
     if notes:
         user += f"\nThe last draft failed the graphics check. Fix these: {notes}"
+        if re.search(r"legib|small|phone|wordy|too much|crowd|read", notes, re.I):   # the check said it is hard to read: fewer, shorter steps
+            user += ("\nThis time keep every step the brief names (do not merge or drop any), and make every caption at most 6 words; "
+                     "drop the subtitle. The layout enlarges the type to fit.")
     req = {"model": "alf-builds", "max_tokens": 3000, "reasoning_effort": "low",   # G31 low effort, G34 headroom for hidden reasoning
            "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]}
     out.update(ok="yes", request_json=json.dumps(req), format=fmt, brief=brief)

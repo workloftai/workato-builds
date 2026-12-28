@@ -32,12 +32,15 @@ def main(input):
                verdict=str(r.get("verdict") or ""), min_score=str(low if low is not None else r.get("min_score") or ""),
                scores_json=str(r.get("scores_json") or "[]"), fixes_json=str(r.get("fixes_json") or "[]"), summary=str(r.get("summary") or ""))
     pt, ct = int(input.get("prompt_tokens") or 0), int(input.get("completion_tokens") or 0)
-    out["steps_json"] = json.dumps([
-        {"n": 1, "name": "Check the brief, pick the format, build the request (Python)", "role": "WORKFLOW"},
+    ln = lambda k: len(str(input.get(k) or ""))
+    out["steps_json"] = json.dumps([   # chars_in / chars_out on WORKFLOW steps: what the Python read and wrote (Build Ledger 'avoided' tokens)
+        {"n": 1, "name": "Check the brief, pick the format, build the request (Python)", "role": "WORKFLOW",
+         "chars_in": ln("brief"), "chars_out": ln("request_json")},
         {"n": 2, "name": "Draft the diagram content (Model Gateway)", "role": "AI", "ai_prompt_tokens": pt, "ai_completion_tokens": ct},
-        {"n": 3, "name": "Enforce word caps, spelling, numbers (Python)", "role": "WORKFLOW"},
+        {"n": 3, "name": "Enforce word caps, spelling, numbers (Python)", "role": "WORKFLOW",
+         "chars_in": int(input.get("raw_chars") or 0), "chars_out": ln("spec_json")},
         {"n": 4, "name": "Render PNG + Graphics check (VPS + recipe)", "role": "ACTION"},
-        {"n": 5, "name": "Route: pass only at 4/5 or more (Python)", "role": "WORKFLOW"}])
+        {"n": 5, "name": "Route: pass only at 4/5 or more (Python)", "role": "WORKFLOW", "chars_in": ln("vps_json"), "chars_out": 0}])
     out["finish_json"] = json.dumps({"run_id": str(input.get("run_id") or ""), "status": out["status"], "error": "",
                                      "spec_json": str(input.get("spec_json") or ""), "png_url": out["png_url"], "verdict": out["verdict"],
                                      "min_score": out["min_score"], "scores_json": out["scores_json"], "fixes_json": out["fixes_json"],

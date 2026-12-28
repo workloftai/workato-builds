@@ -13,7 +13,8 @@ is its first output.
                                                  3 Python enforce.py (word caps, icons, British spelling, no dashes, no invented numbers)
                                                  IF ok: 4 VPS /diagram/render (HTML -> PNG with playwright, then the Graphics check recipe)
                                                         5 Python result.py (passed only if PASS and every score >= 4)
-                                                        IF render failed: stop (-> catch)   6 VPS /diagram/finish   7 Build Ledger
+                                                        IF render failed: stop (-> catch)   6 VPS /diagram/finish
+                                                        6b a store that failed fails the job   7 Build Ledger
                                                         8 return
                                                  ELSE: VPS /diagram/finish needs_review (the rule breaks, for a redraft)
                                           ELSE: VPS /diagram/finish refused
@@ -99,14 +100,16 @@ def run_recipe():
     gw["input"]["response"] = {"output_type": "json"}   # G02
     en = DO.py_step(p, "enforce", "3 DETERMINISTIC: word caps, 3-6 stages, icons, British spelling, no dashes, no number the brief lacks",
                     "enforce.py", {"gateway_body": "=" + dp("rest", "ask_gateway", "body") + ".to_json", "brief": py("prep", "brief"),
-                                   "format": py("prep", "format"), "run_id": prm("run_id"), "audience": prm("audience"), "test": prm("test")},
-                    ["ok", "error", "spec_json", "render_body_json", "fixes", "prompt_tokens", "completion_tokens", "finish_json"])
+                                   "format": py("prep", "format"), "run_id": prm("run_id"), "audience": prm("audience"), "test": prm("test"),
+                                   "redraft_notes": prm("redraft_notes")},
+                    ["ok", "error", "spec_json", "render_body_json", "fixes", "prompt_tokens", "completion_tokens", "finish_json", "raw_chars"])
     ren = DO.call_vps(p, "render", "/diagram/render", py("enforce", "render_body_json"),
                       "4 ACTION: draw the PNG and run the Graphics check recipe on it (VPS; test=fail fails here on purpose)")
     rs = DO.py_step(p, "result", "5 DETERMINISTIC: passed only if the check says PASS and every score is 4 or more; else needs_review",
                     "result.py", {"vps_json": DO.vps_json("render"), "run_id": prm("run_id"), "spec_json": py("enforce", "spec_json"),
                                   "prompt_tokens": py("enforce", "prompt_tokens"), "completion_tokens": py("enforce", "completion_tokens"),
-                                  "job_id": DO.JOB},
+                                  "job_id": DO.JOB, "brief": py("prep", "brief"), "request_json": py("prep", "request_json"),
+                                  "raw_chars": py("enforce", "raw_chars")},
                     ["ok", "status", "png_url", "verdict", "min_score", "scores_json", "fixes_json", "summary", "error", "steps_json", "finish_json"])
     r = lambda k: py("result", k)
     stop = lambda alias, what, err: DO.stop(p, alias, "=('Diagram builder: " + what + ": ' + " + err + ".to_s)[0, 900]",
@@ -114,6 +117,12 @@ def run_recipe():
     bad_render = DO.if_eq(p, "if_render_failed", r("ok"), "no", "5b CONTROL: render or check did not happen -> fail the job (catch alerts)",
                           [stop("stop_render", "render failed", dp("py_eval", "result", "output", "error"))])
     fin = DO.call_vps(p, "finish", "/diagram/finish", r("finish_json"), "6 ACTION: store the outcome (Result reads it)")
+
+    def stored(alias, vps_alias, n):   # a failed store fails the job: the catch marks the run failed, so Result never hangs on running
+        chk = DO.py_step(p, alias, f"{n} DETERMINISTIC: did /diagram/finish store the outcome?", "finished.py",
+                         {"vps_json": DO.vps_json(vps_alias)}, ["ok", "error"])
+        return [chk, DO.if_eq(p, "if_" + alias, py(alias, "ok"), "no", f"{n} CONTROL: not stored -> fail the job (catch alerts, marks it failed)",
+                              [stop("stop_" + alias, "outcome not stored", dp("py_eval", alias, "output", "error"))])]
     lg = DO.if_eq(p, "if_real", py("prep", "is_test"), "no", "7 CONTROL: tests never write a Build Ledger row",
                   [ledger.ledger_step("diagram-builder", RUN[0], r("steps_json"), DO.U(p, "ledger"), "7 ACTION: Build Ledger (async)")])
     done = DO.fn_return(p, "return_done", RUN_OUT, {"status": r("status"), "run_id": prm("run_id"), "png_url": r("png_url"),
@@ -124,11 +133,13 @@ def run_recipe():
     ret_rej = DO.fn_return(p, "return_rejected", RUN_OUT, {"status": "needs_review", "run_id": prm("run_id"), "error": py("enforce", "error")},
                            "3d RESPONSE: rejected draft, with the reasons")
     en_if = DO.if_eq(p, "if_enforced", py("enforce", "ok"), "yes", "3b CONTROL: the draft follows every rule?",
-                     [ren, rs, bad_render, fin, lg, done, DO.els(p, "else-rejected", [fin_rej, ret_rej])])
+                     [ren, rs, bad_render, fin] + stored("stored", "finish", "6b") + [lg, done,
+                      DO.els(p, "else-rejected", [fin_rej] + stored("stored_rej", "finish_rejected", "3e") + [ret_rej])])
     fin_ref = DO.call_vps(p, "finish_refused", "/diagram/finish", py("prep", "finish_json"), "1c ACTION: store refused, with the reason")
     ret_ref = DO.fn_return(p, "return_refused", RUN_OUT, {"status": "refused", "run_id": prm("run_id"), "error": py("prep", "error")},
                            "1d RESPONSE: refused, with the reason")
-    pr_if = DO.if_eq(p, "if_prep", py("prep", "ok"), "yes", "1b CONTROL: can the job run?", [gw, en, en_if, DO.els(p, "else-refused", [fin_ref, ret_ref])])
+    pr_if = DO.if_eq(p, "if_prep", py("prep", "ok"), "yes", "1b CONTROL: can the job run?",
+                     [gw, en, en_if, DO.els(p, "else-refused", [fin_ref] + stored("stored_ref", "finish_refused", "1e") + [ret_ref])])
     err_msg = DO.catch_msg("catch_errors")
     notify_body = ("={'error' => " + err_msg + ".to_s[0, 400], 'recipe_id' => '" + str(IDS.get("run", "")) + "', 'job_id' => "
                    + DO.JOB[2:-1] + ", 'run_id' => " + dp("workato_recipe_function", "trigger", "parameters", "run_id")
