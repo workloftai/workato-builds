@@ -8,6 +8,8 @@ SYSTEM = ("You draft the content of ONE simple diagram as JSON. It is drawn by c
           "the order and the icons. The user message is the brief. Rules: "
           "title: at most 8 words, says the point, not the topic. subtitle: at most 14 words, optional. "
           "stages: 3 to 6 steps in the order things happen, each {\"label\": at most 3 words, \"caption\": 3 to 8 words, aim for 6 or fewer, "
+          "the caption says what happens or why it matters and never repeats the label's words (label Rules: caption 'formulas do anything "
+          "with one right answer', not 'formulas handle the rules'), "
           "\"icon\": one of " + ", ".join(ICONS) + "}. "
           "band: optional, at most 12 words, for something that runs under every step (for example a log or a guarantee). "
           "chips: optional, up to 3 one- or two-word outcomes. "

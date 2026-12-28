@@ -12,6 +12,24 @@ UK = {"optimize": "optimise", "optimized": "optimised", "optimization": "optimis
       "modeling": "modelling", "canceled": "cancelled", "license": "licence", "defense": "defence", "judgment": "judgement"}
 
 
+STOP = {"the", "and", "for", "with", "from", "into", "your", "our", "its", "are", "was", "all", "any", "one"}
+
+
+def _stem(w):
+    w = re.sub(r"[^a-z]", "", w.lower())
+    return w[:5] if len(w) > 5 else w
+
+
+def _echo(label, caption):
+    """The label's main word(s) showing up again in the caption ('Request' / 'A request comes in'). Words under 3 letters
+    (AI) and filler words don't count; matching is on the first five letters, so checks / checked and judgement / judge... match."""
+    lw = {_stem(w) for w in label.split() if len(re.sub(r"[^a-z]", "", w.lower())) >= 3 and w.lower() not in STOP}
+    for w in caption.split():
+        if _stem(w) in lw:
+            return re.sub(r"[^A-Za-z]", "", w)
+    return ""
+
+
 def _dec(v):
     for _ in range(3):
         if isinstance(v, str):
@@ -109,6 +127,9 @@ def _run(input, out):
         if not 3 <= words(cap) <= 8:
             errs.append(f"stage {i + 1} caption has {words(cap)} words (3 to 8)")
         nums_ok(lab + " " + cap, f"stage {i + 1}")
+        echo = _echo(lab, cap)
+        if echo:
+            errs.append(f"stage {i + 1} caption repeats the label ('{echo}'): say what happens or why it matters")
         st_out.append({"label": lab, "caption": cap, "icon": ic})
     chips = [clean(c) for c in (spec.get("chips") or []) if str(c).strip()][:3]
     for c in chips:
