@@ -69,13 +69,13 @@ def run_recipe():
     prm = lambda k: "#{" + dp("workato_recipe_function", "trigger", "parameters", k) + "}"
     stop = lambda alias, what, err: DO.stop(p, alias, "=('Claude spend: " + what + ": ' + " + err + ".to_s)[0, 900]",
                                             "fail the job so the daily Health check sees it")
-    prep = DO.py_step(p, "prep", "1 DETERMINISTIC: which day (the date asked for, else yesterday in London); test = fixed fiction",
+    prep = DO.py_step(p, "prep", "1 DETERMINISTIC: which day (the date asked for, else empty: the VPS takes yesterday in UTC, the meter clock); test = fixed fiction",
                       "prep.py", {"test": prm("test"), "date": prm("date"), "today": DO.TODAY}, ["date", "day_body_json"])
     day = DO.call_vps(p, "get_day", "/spend/day", py("prep", "day_body_json"),
                       "2 ACTION: that day and the month to date from our own meter, priced from Ruby's models.yaml (VPS)")
     asm = DO.py_step(p, "assess", "3 DETERMINISTIC: thresholds ($10 a day, 80% of $110 a month), the doc line, the alert",
                      "assess.py", {"vps_json": DO.vps_json("get_day"), "test": prm("test")},
-                     ["ok", "error", "date", "line", "breach", "reason", "doc_body_json", "alert_body_json", "day_usd", "month_usd", "steps_json"])
+                     ["ok", "error", "date", "line", "breach", "reason", "doc_body_json", "alert_body_json", "day_usd", "month_usd", "steps_json", "is_test"])
     a = lambda k: py("assess", k)
     doc = DO.call_vps(p, "write_doc", "/spend/doc", a("doc_body_json"),
                       "4 ACTION: the line into the spend Google Doc (VPS; once per date, a re-run never posts twice; tests skipped)")
@@ -89,7 +89,8 @@ def run_recipe():
                         {"vps_json": DO.vps_json("send_alert")}, ["ok", "written", "alert", "error"])
     alr_if = DO.if_eq(p, "if_alert_failed", py("alert_checked", "ok"), "no", "5c CONTROL: a failed alert call fails the job",
                       [stop("stop_alert", "alert not sent", dp("py_eval", "alert_checked", "output", "error"))])
-    lg = ledger.ledger_step("claude-spend", RUN[0], a("steps_json"), DO.U(p, "ledger"), "6 ACTION: Build Ledger (async)")
+    lg = DO.if_eq(p, "if_real", a("is_test"), "no", "5d CONTROL: tests never write a Build Ledger row (the ledger has no test field)",
+                  [ledger.ledger_step("claude-spend", RUN[0], a("steps_json"), DO.U(p, "ledger"), "6 ACTION: Build Ledger (async)")])
     done = DO.fn_return(p, "return_line", RUN_OUT, {"status": "ok", "date": a("date"), "line": a("line"), "breach": a("breach"),
                                                      "reason": a("reason"), "day_usd": a("day_usd"), "month_usd": a("month_usd"),
                                                      "doc_written": py("doc_checked", "written")},
@@ -99,7 +100,7 @@ def run_recipe():
                       DO.els(p, "else-no-figures", [stop("stop_no_figures", "no figures", dp("py_eval", "assess", "output", "error"))])])
     err_msg = DO.catch_msg("catch_errors")
     body = ("={'error' => " + err_msg + ".to_s[0, 400], 'recipe_id' => '" + str(IDS.get("run", "")) + "', 'job_id' => "
-            + DO.JOB[2:-1] + "}.to_json")
+            + DO.JOB[2:-1] + ", 'test' => " + dp("workato_recipe_function", "trigger", "parameters", "test") + "}.to_json")
     notify = DO.call_vps(p, "notify_failure", "/spend/error", body,
                          "E1 ACTION: notify (WR2): bob-alert claude-spend-run with the error, recipe URL and job URL (VPS route)")
     catch = {"keyword": "catch", "as": "catch_errors", "uuid": DO.U(p, "catch"), "skip": False, "comment": "E CONTROL: on any error, notify then fail (WR2)",
@@ -134,8 +135,8 @@ def daily_recipe():
 def now_recipe():
     p = "now"
     rq = lambda k: "#{" + dp("workato_api_platform", "receive_request", "request", k) + "}"
-    trig = BR.api_trigger("receive_request", [f("test", "Test", hint="yes = fixed fictional figures, no doc write, no alert"),
-                                              f("date", "Date", hint="YYYY-MM-DD; empty = yesterday")],
+    trig = BR.api_trigger("receive_request", [f("test", "Test", hint="yes = fixed fictional figures, no doc write, no alert; fail = the same, but a check fails on purpose (proves the catch)"),
+                                              f("date", "Date", hint="YYYY-MM-DD; empty = yesterday (UTC)")],
                           [{"name": "ok", "http_status_code": "200",
                             "body_schema": json.dumps([{"name": k, "type": "string", "optional": k != "status", "control_type": "text"}
                                                        for k in ("status", "error")])}], "200 - OK")

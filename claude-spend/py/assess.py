@@ -18,9 +18,12 @@ def _dec(v):
 
 
 def main(input):
-    test = str(input.get("test") or "").strip().lower() in ("yes", "true", "1")
+    test = str(input.get("test") or "").strip().lower() in ("yes", "true", "1", "fail")
     out = {"ok": "no", "error": "", "date": "", "line": "", "breach": "no", "reason": "", "doc_body_json": "", "alert_body_json": "",
-           "day_usd": "", "month_usd": "", "steps_json": "[]"}
+           "day_usd": "", "month_usd": "", "steps_json": "[]", "is_test": "yes" if test else "no"}
+    if str(input.get("test") or "").strip().lower() == "fail":   # forced-fail test: proves the catch block runs (alert route, no page)
+        out["error"] = "forced failure (test=fail)"
+        return out
     vps = _dec(input.get("vps_json"))
     res = _dec(vps.get("result_json")) if "result_json" in vps else vps
     if res.get("status") != "ok" or not res.get("date"):
@@ -38,12 +41,20 @@ def main(input):
     if m_usd > MONTH_SHARE * MONTH_LIMIT:
         reasons.append(f"month to date ${m_usd:.2f} is over {MONTH_SHARE:.0%} of ${MONTH_LIMIT:.0f}")
     unpriced = sorted(set((day.get("unpriced_models") or []) + (month.get("unpriced_models") or [])))
-    line = str(res.get("line") or "").strip() + f" Month to date: ${m_usd:.2f} of ${MONTH_LIMIT:.0f}."
+    no_model = int(day.get("calls_no_model") or 0)
+    if unpriced:   # a call we can't price means the totals are too low: alert, never guess a price
+        reasons.append("unpriced models: " + ", ".join(unpriced))
+    if no_model:
+        reasons.append(f"{no_model} calls with no model name (unpriced)")
+    line = str(res.get("line") or "").strip()
+    unt = (day.get("by_caller") or {}).get("untagged")   # calls the meter could not tie to a caller
+    if unt and "untagged $" not in line:
+        line += f" untagged ${float(unt.get('usd') or 0):.2f}."
+    line += f" Month to date: ${m_usd:.2f} of ${MONTH_LIMIT:.0f}."
     out.update(ok="yes", date=res["date"], line=line, day_usd=f"{d_usd:.2f}", month_usd=f"{m_usd:.2f}",
                breach="yes" if reasons else "no", reason="; ".join(reasons))
-    if unpriced:
-        out["reason"] = (out["reason"] + "; " if out["reason"] else "") + "unpriced models: " + ", ".join(unpriced)
     t = "yes" if test else "no"
+    out["is_test"] = t
     out["doc_body_json"] = json.dumps({"date": res["date"], "text": line, "test": t})
     text = ("Claude spend: " + out["reason"]) if reasons else ""
     out["alert_body_json"] = json.dumps({"status": "fail" if reasons else "ok", "text": text, "test": t})
