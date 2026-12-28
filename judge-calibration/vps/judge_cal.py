@@ -8,15 +8,17 @@ recipes in Alf Builds. Bob's transcripts and the board key stay on the VPS, neve
        test=yes returns fictional pairs and examples (nothing real leaves the VPS in a test).
   POST /judge/board {week, line, kappa, n, test}
        -> {status, todo_id, short, created, alert, error}
-       Called by every run (daily). At most one Loop board item per ISO week (marker [judge-calibration <week>]): the first
+       Called by every run (daily). At most one Loop board item per ISO week (marker [judge-calibration <week>] at the start of the body,
+       which db.update_todo never rewrites): the first
        successful call of the week creates it (and closes older weeks' open ones); later calls that week find it in ANY status
        (open, done, killed...) and change nothing, so there is no close/reopen churn. Then bob-alert fail judge-calibration when
        kappa is not measurable (or below KAPPA_FLOOR, if one is set), ok otherwise; and bob-alert ok judge-calibration-run (the
        job ran). test=yes writes nothing.
-  POST /judge/alert {error, recipe_id, job_id}
+  POST /judge/alert {error, recipe_id, job_id, test}
        -> {status, alert, error}
        The Run recipe's catch block (WR2): bob-alert fail judge-calibration-run with the error, the recipe URL and the job URL
        (a Bob-owned board item + Alfred escalation, the house alert route). Cleared by the next successful /judge/board call.
+       test=yes|fail (forced-fail tests) only records the call in ~/judge-calibration/forced_fail.log.
 Rules with one right answer (which rows count, metrics, thresholds) live in the recipe's Python; this file reads logs and writes the board."""
 import glob
 import hashlib
@@ -37,6 +39,7 @@ SOURCE = "bob-jobs"   # gary_todos.source has a check constraint (bob-jobs is al
 ALERT_KEY = "judge-calibration"
 RUN_KEY = "judge-calibration-run"   # job failures (catch block), separate from the metric alert
 APP = "https://app.workato.com"
+FORCED_LOG = os.path.expanduser("~/judge-calibration/forced_fail.log")
 KAPPA_FLOOR = None  # 28 Dec: no judge gates anything yet and today's kappa (~0.1) is the known baseline, so a floor would nag daily.
                     # Alert only when the metric cannot be measured. Set a number again once a judge is used for decisions.
 BOB_ALERT = os.path.expanduser("~/.local/bin/bob-alert")
@@ -135,17 +138,18 @@ def board(req):
         return {"status": "ok", "todo_id": "test", "short": "test", "created": False, "alert": "skipped (test)", "error": ""}
     marker = f"[judge-calibration {week}]"
     import urllib.parse
-    this_week = json.loads(db._req("/gary_todos?select=id,status,last_update&last_update=like."
-                                   + urllib.parse.quote(marker + "*") + "&limit=5") or b"[]")
+    q = lambda col: json.loads(db._req("/gary_todos?select=id,status,last_update,body&" + col + "=like."
+                                       + urllib.parse.quote(marker + "*") + "&limit=5") or b"[]")
+    this_week = q("body") or q("last_update")   # the marker leads the body (update_todo rewrites last_update, never the body)
     if this_week:   # already made this week, in any status: never re-create or reopen
         row, created = this_week[0], False
     else:
         for s_ in ("open", "in_progress", "blocked"):   # older weeks' lines are replaced, not stacked
             for t in db.list_todos(status=s_, limit=200):
-                if (t.get("last_update") or "").startswith("[judge-calibration "):
+                if (t.get("body") or "").startswith("[judge-calibration ") or (t.get("last_update") or "").startswith("[judge-calibration "):
                     db.set_status(t["id"], "done")
         due = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
-        row = db.add_todo(f"Judge calibration {week}: {line}"[:200], body=line, tag="loop", source=SOURCE, owner="bob",
+        row = db.add_todo(f"Judge calibration {week}: {line}"[:200], body=f"{marker} {line}", tag="loop", source=SOURCE, owner="bob",
                           stage="research", default_action="kill", due_at=due, last_update=marker)
         created = True
     try:
@@ -167,6 +171,10 @@ def board(req):
 
 
 def alert(req):
+    if str(req.get("test") or "").strip().lower() in ("yes", "true", "1", "fail"):   # forced-fail tests: record, never page Alfred
+        with open(FORCED_LOG, "a") as fh:
+            fh.write(json.dumps({"at": datetime.now(timezone.utc).isoformat(), "route": "/judge/alert", "req": req}) + "\n")
+        return {"status": "ok", "alert": "recorded (test)", "error": ""}
     err = re.sub(r"\s+", " ", str(req.get("error") or "unknown error")).strip()[:400]
     rid, jid = str(req.get("recipe_id") or "").strip(), str(req.get("job_id") or "").strip()
     if not re.fullmatch(r"\d{4,12}", rid):
