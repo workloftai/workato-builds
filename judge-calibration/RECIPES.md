@@ -2,7 +2,7 @@
 
 Every day, new offer/reply pairs between an assistant agent and the person it works for are labelled by one Model Gateway call that sees the reply and predicted blind by a second call that never does. Python measures agreement, kappa and how many of the person's nos the judge caught over the last 60, and posts one line a week, so an always-yes judge can't hide.
 
-6 recipes, 61 steps: 4 AI, 8 formula/Python, 20 action, 29 control (4 probabilistic, 57 deterministic).
+6 recipes, 62 steps: 4 AI, 8 formula/Python, 20 action, 30 control (4 probabilistic, 58 deterministic).
 
 _Generated from the recipe JSON by `tools/docgen.py`._
 
@@ -70,13 +70,14 @@ Judge calibration: new offer/reply pairs from Bob's logs (VPS); Label call (sees
 | 26 | FORMULA | &nbsp;&nbsp;&nbsp;&nbsp;Python code | 12b DETERMINISTIC: did the board call really succeed? |
 | 27 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;If | 12c CONTROL: a failed board call fails the job (G162) |
 | 28 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | CONTROL: fail the job so the daily Health check sees it |
-| 29 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (async) · [CMN] RF | Build Ledger | Log run | Build Ledger (async) |
-| 30 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Return result | RESPONSE: return the line, the kappa and the counts to the caller |
-| 31 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Else |  |
-| 32 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | CONTROL: fail the job so the daily Health check sees it |
-| 33 | CONTROL | &nbsp;&nbsp;On error | E CONTROL: on any error, notify then fail (WR2) |
-| 34 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (waits) · [ALF] LF | Judge calibration | VPS call | E1 ACTION: notify (WR2): bob-alert judge-calibration-run with the error, recipe URL and job URL (VPS route) |
-| 35 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | E2 CONTROL: then stop with error so the daily Health check sees it |
+| 29 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;If | 12d CONTROL: tests never write a Build Ledger row (the ledger has no test field) |
+| 30 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (async) · [CMN] RF | Build Ledger | Log run | Build Ledger (async) |
+| 31 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Return result | RESPONSE: return the line, the kappa and the counts to the caller |
+| 32 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Else |  |
+| 33 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | CONTROL: fail the job so the daily Health check sees it |
+| 34 | CONTROL | &nbsp;&nbsp;On error | E CONTROL: on any error, notify then fail (WR2) |
+| 35 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (waits) · [ALF] LF | Judge calibration | VPS call | E1 ACTION: notify (WR2): bob-alert judge-calibration-run with the error, recipe URL and job URL (VPS route) |
+| 36 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | E2 CONTROL: then stop with error so the daily Health check sees it |
 
 ## [ALF] LF | Judge calibration | Label
 
@@ -92,12 +93,12 @@ Judge calibration: ONE Model Gateway call to label each of Alfred's replies ACCE
 | 1 | CONTROL | Monitor (try) | CONTROL: model Gateway first, AI by Workato if it fails (ai_fallback.py) |
 | 2 | AI | &nbsp;&nbsp;HTTP request · Model Gateway /v1/chat/completions | Model Gateway, ONE call: label each of Alfred's replies ACCEPT / CHANGE / REJECT / OTHER (the only call that sees his reply) |
 | 3 | CONTROL | &nbsp;&nbsp;On error | CONTROL: ask gateway failed |
-| 4 | AI | &nbsp;&nbsp;&nbsp;&nbsp;AI by Workato | fALLBACK (AI by Workato): only runs if 'ask_gateway' (Model Gateway) failed. Same chat request. |
+| 4 | AI | &nbsp;&nbsp;&nbsp;&nbsp;AI by Workato | FALLBACK (AI by Workato): only runs if 'ask_gateway' (Model Gateway) failed. Same chat request. |
 | 5 | FORMULA | Python code | read the JSON answer, count tokens for the Build Ledger |
 | 6 | CONTROL | If | 2b CONTROL: usable answer? |
-| 7 | ACTION | &nbsp;&nbsp;Return result | Return the parsed answer |
+| 7 | ACTION | &nbsp;&nbsp;Return result | RESPONSE: return the parsed answer |
 | 8 | CONTROL | &nbsp;&nbsp;Else |  |
-| 9 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Return result | Return why it could not be read |
+| 9 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Return result | RESPONSE: return why it could not be read |
 
 ## [ALF] LF | Judge calibration | Judge
 
@@ -113,12 +114,12 @@ Judge calibration: ONE Model Gateway call to predict ACCEPT or NOT for each offe
 | 1 | CONTROL | Monitor (try) | CONTROL: model Gateway first, AI by Workato if it fails (ai_fallback.py) |
 | 2 | AI | &nbsp;&nbsp;HTTP request · Model Gateway /v1/chat/completions | Model Gateway, ONE call: predict ACCEPT or NOT for each offer from the offer and similar past cases only (never sees the reply) |
 | 3 | CONTROL | &nbsp;&nbsp;On error | CONTROL: ask gateway failed |
-| 4 | AI | &nbsp;&nbsp;&nbsp;&nbsp;AI by Workato | fALLBACK (AI by Workato): only runs if 'ask_gateway' (Model Gateway) failed. Same chat request. |
+| 4 | AI | &nbsp;&nbsp;&nbsp;&nbsp;AI by Workato | FALLBACK (AI by Workato): only runs if 'ask_gateway' (Model Gateway) failed. Same chat request. |
 | 5 | FORMULA | Python code | read the JSON answer, count tokens for the Build Ledger |
 | 6 | CONTROL | If | 2b CONTROL: usable answer? |
-| 7 | ACTION | &nbsp;&nbsp;Return result | Return the parsed answer |
+| 7 | ACTION | &nbsp;&nbsp;Return result | RESPONSE: return the parsed answer |
 | 8 | CONTROL | &nbsp;&nbsp;Else |  |
-| 9 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Return result | Return why it could not be read |
+| 9 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Return result | RESPONSE: return why it could not be read |
 
 ## [ALF] LF | Judge calibration | VPS call
 
@@ -133,7 +134,7 @@ Calls the render service on the VPS for Judge calibration: /judge/context (new o
 |---|---|---|---|
 | 1 | CONTROL | Monitor (try) | CONTROL: retry a flaky call twice (WR1), then report it |
 | 2 | ACTION | &nbsp;&nbsp;HTTP request · POST #{_dp('{"pill_type": "output", "provider": "workato_recipe_function", "line": "trigger", "path": ["parameters", "path"]}')} | POST the render service on the VPS (/judge/context or /judge/board). Bob's logs and the board key live there, never in Workato. |
-| 3 | ACTION | &nbsp;&nbsp;Return result | Return the VPS answer as JSON |
+| 3 | ACTION | &nbsp;&nbsp;Return result | RESPONSE: return the VPS answer as JSON |
 | 4 | CONTROL | &nbsp;&nbsp;On error | CONTROL: catch vps |
 | 5 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Return result | RESPONSE: report the failure to the caller |
 

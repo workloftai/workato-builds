@@ -123,7 +123,7 @@ def run_recipe():
     ctx = DO.call_vps(p, "get_pairs", "/judge/context", py("history", "context_body_json"),
                       "3 ACTION: new offer/reply pairs from Bob's logs, each with 6 similar past cases (VPS; test = fiction)")
     pl = DO.py_step(p, "prep_label", "4 DETERMINISTIC: the new pairs, and the ONE Label request (the only step that sees the replies)",
-                    "prep_label.py", {"vps_json": DO.vps_json("get_pairs")},
+                    "prep_label.py", {"vps_json": DO.vps_json("get_pairs"), "test": test},
                     ["ok", "has_new", "n_new", "n_found", "error", "pairs_json", "label_request_json"])
     lab = DO.call_fn(p, "label", LABEL, {"request_json": py("prep_label", "label_request_json")},
                      "5 ACTION: Label function (one Model Gateway call)", result=AI_OUT)
@@ -155,7 +155,7 @@ def run_recipe():
                      "metrics.py", {"rows_json": rows_in("read_again"), "cols_json": cols, "test": test, "run_id": py("history", "run_id"),
                                     "today": DO.TODAY, "label_pt": fnres("label", "prompt_tokens"), "label_ct": fnres("label", "completion_tokens"),
                                     "judge_pt": fnres("judge", "prompt_tokens"), "judge_ct": fnres("judge", "completion_tokens")},
-                     ["line", "kappa", "n", "agree", "caught_not", "caught_accept", "said_yes", "week", "board_body_json", "steps_json"])
+                     ["line", "kappa", "n", "agree", "caught_not", "caught_accept", "said_yes", "week", "board_body_json", "steps_json", "is_test"])
     m = lambda k: py("metrics", k)
     post = DO.call_vps(p, "post_line", "/judge/board", m("board_body_json"),
                        "12 ACTION: the line to the Loop board on every run; the VPS keeps one line per ISO week (first run of the week "
@@ -164,7 +164,8 @@ def run_recipe():
                         {"vps_json": DO.vps_json("post_line")}, ["ok", "short", "alert", "error"])
     posted_if = DO.if_eq(p, "if_posted", py("posted", "ok"), "no", "12c CONTROL: a failed board call fails the job (G162)",
                          [stop("stop_board", "board line not written", dp("py_eval", "posted", "output", "error"))])
-    lg = ledger.ledger_step("judge-calibration", RUN[0], m("steps_json"), DO.U(p, "ledger"), "13 ACTION: Build Ledger (async)")
+    lg = DO.if_eq(p, "if_real", m("is_test"), "no", "12d CONTROL: tests never write a Build Ledger row (the ledger has no test field)",
+                  [ledger.ledger_step("judge-calibration", RUN[0], m("steps_json"), DO.U(p, "ledger"), "13 ACTION: Build Ledger (async)")])
     done = DO.fn_return(p, "return_line", RUN_OUT, {"status": "ok", "line": m("line"), "kappa": m("kappa"), "n": m("n"),
                                                      "n_new": py("prep_label", "n_new"), "n_found": py("prep_label", "n_found"),
                                                      "run_id": py("history", "run_id")}, "14 RESPONSE: return the line, the kappa and the counts to the caller")
@@ -173,7 +174,7 @@ def run_recipe():
                       DO.els(p, "else-no-pairs", [stop("stop_no_pairs", "no pairs", dp("py_eval", "prep_label", "output", "error"))])])
     err_msg = DO.catch_msg("catch_errors")
     notify_body = ("={'error' => " + err_msg + ".to_s[0, 400], 'recipe_id' => '" + str(IDS.get("run", "")) + "', 'job_id' => "
-                   + DO.JOB[2:-1] + "}.to_json")   # DO.JOB is the job_id pill in #{...} form; the formula needs the bare _dp
+                   + DO.JOB[2:-1] + ", 'test' => " + dp("workato_recipe_function", "trigger", "parameters", "test") + "}.to_json")   # DO.JOB is the job_id pill in #{...} form; the formula needs the bare _dp
     notify = DO.call_vps(p, "notify_failure", "/judge/alert", notify_body,
                          "E1 ACTION: notify (WR2): bob-alert judge-calibration-run with the error, recipe URL and job URL (VPS route)")
     catch = {"keyword": "catch", "as": "catch_errors", "uuid": DO.U(p, "catch"), "skip": False,
@@ -214,7 +215,7 @@ def now_recipe():
     r = DO.now_recipe()
     s = json.dumps(r).replace(DO.PROPOSE[0], RUN[0]).replace(DO.PROPOSE[1], RUN[1]).replace(
         "yes = nothing sent, nothing on the board (chat 1, run date 1999-01-01)",
-        "yes = fictional pairs, stored as is_test=yes, never on the board").replace(
+        "yes = fictional pairs, stored as is_test=yes, never on the board; fail = a check fails on purpose (proves the catch)").replace(
         "1 ACTION: start Propose in the background (the AI call can pass 30 s, G04)",
         "1 ACTION: start Run in the background (two AI calls can pass 30 s, G04)").replace('"do-now-', '"jc-now-')
     r = json.loads(s)
@@ -223,7 +224,7 @@ def now_recipe():
 
 
 ROLE_OF = {"stop": "CONTROL", "try": "CONTROL", "catch": "CONTROL", "if": "CONTROL", "foreach": "CONTROL"}
-NROLE = __import__("re").compile(r"^(\d+[a-z]?|E\d?) [A-Z]+")
+NROLE = __import__("re").compile(r"^(\d+[a-z]?|E\d?) [A-Z][A-Z ]*[A-Z]: ")
 
 
 def roles(recipe):
@@ -236,7 +237,9 @@ def roles(recipe):
                 role = ROLE_OF.get(kw) or ("RESPONSE" if name in ("return_result", "return_response") else
                                            "DETERMINISTIC" if b.get("provider") == "py_eval" else
                                            "JUDGEMENT ONLY" if b.get("provider") == "open_ai_utility" else "ACTION")
-                b["comment"] = f"{b.get('number', 0)} {role}: " + (cm[0].lower() + cm[1:] if cm else (b.get("as") or kw).replace("_", " "))
+                cm = __import__("re").sub(r"^\d+[a-z]? ", "", cm)   # drop a bare leading number ('3 Return ...')
+                keep = len(cm) > 1 and cm[:2].isupper()   # an acronym or all-caps word stays as it is
+                b["comment"] = f"{b.get('number', 0)} {role}: " + ((cm if keep else cm[0].lower() + cm[1:]) if cm else (b.get("as") or kw).replace("_", " "))
             walk(b)
     walk(recipe["code"])
     return recipe

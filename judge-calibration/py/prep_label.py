@@ -21,6 +21,9 @@ def _dec(v):
 
 def main(input):
     out = {"ok": "no", "has_new": "no", "n_new": "0", "n_found": "0", "error": "", "pairs_json": "[]", "label_request_json": ""}
+    if str(input.get("test") or "").strip().lower() == "fail":   # forced-fail test: proves the catch block runs (alert route, no page)
+        out["error"] = "forced failure (test=fail)"
+        return out
     vps = _dec(input.get("vps_json"))
     ctx = _dec(vps.get("result_json")) if "result_json" in vps else vps
     if ctx.get("status") != "ok":

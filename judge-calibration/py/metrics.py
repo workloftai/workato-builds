@@ -29,7 +29,7 @@ def _pct(a, b):
 
 
 def main(input):
-    test = str(input.get("test") or "").strip().lower() in ("yes", "true", "1")
+    test = str(input.get("test") or "").strip().lower() in ("yes", "true", "1", "fail")
     run_id = str(input.get("run_id") or "")
     today = date.fromisoformat(str(input.get("today") or "")[:10])
     rows = _rows(input.get("rows_json"), input.get("cols_json"))
@@ -67,4 +67,4 @@ def main(input):
              {"n": 5, "name": "Store rows, measure agreement and kappa (Python)", "role": "WORKFLOW"}]
     return {"line": line, "kappa": kappa, "n": str(n), "agree": _pct(agree, n), "caught_not": f"{c_not}/{nots}",
             "caught_accept": f"{c_acc}/{accs}", "said_yes": yes_rate, "week": week,
-            "board_body_json": json.dumps(board), "steps_json": json.dumps(steps)}
+            "board_body_json": json.dumps(board), "steps_json": json.dumps(steps), "is_test": "yes" if test else "no"}

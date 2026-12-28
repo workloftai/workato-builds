@@ -15,7 +15,7 @@ def _rows(rows_json, cols_json):
 
 
 def main(input):
-    test = str(input.get("test") or "").strip().lower() in ("yes", "true", "1")
+    test = str(input.get("test") or "").strip().lower() in ("yes", "true", "1", "fail")
     rows = [r for r in _rows(input.get("rows_json"), input.get("cols_json")) if (r.get("is_test") or "no") != "yes"]
     since = max([r.get("ts") or "" for r in rows] or [""])
     hist = [{"pair_key": r.get("pair_key") or "", "offer": (r.get("offer") or "")[-400:], "reply": (r.get("reply") or "")[:150],

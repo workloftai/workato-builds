@@ -16,7 +16,7 @@ def _list(v, key):
 
 
 def main(input):
-    test = str(input.get("test") or "").strip().lower() in ("yes", "true", "1")
+    test = str(input.get("test") or "").strip().lower() in ("yes", "true", "1", "fail")
     pairs = _list(input.get("labelled_json"), "pairs")
     preds = {}
     for p in _list(input.get("preds_json"), "preds"):
