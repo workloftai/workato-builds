@@ -43,7 +43,7 @@ python3 dg.py make --fail --brief "..."   # forced failure: proves the catch and
 ## Limits
 
 - One brand so far (Workloft). Other palettes are next.
-- The model sometimes repeats a label in its caption ("Request / A request comes in"). The check still passed it; a prompt tweak is planned.
+- v1.1: a caption that repeats its label ("Request / A request comes in", as in the example above) is now rejected by Python and redrafted.
 
 ## Files
 
