@@ -3,7 +3,7 @@ from datetime import date
 
 # Judge calibration, Run step 11, DETERMINISTIC (H01): agreement, Cohen's kappa and the catch rate per answer over the last 60
 # judged pairs. CHANGE and REJECT count as NOT; OTHER and unjudged rows are left out. Test runs measure only their own test rows.
-# The board line goes up on Mondays only (one line a week); every run still returns the numbers.
+# Every non-test run sends the line to the VPS board route, which keeps at most one line per ISO week (first run of the week wins).
 WINDOW = 60
 
 
@@ -57,7 +57,6 @@ def main(input):
     week = f"{iso[0]}-W{iso[1]:02d}"
     line = (f"judge agreed {_pct(agree, n)} on the last {n} calls, caught {c_not} of {nots} nos and {c_acc} of {accs} yeses, "
             f"said yes {yes_rate}, kappa {kappa}") if n else "no judged calls yet"
-    post = "yes" if (not test and today.weekday() == 0) else "no"
     board = {"week": week, "line": line, "kappa": kappa, "n": n, "test": "yes" if test else "no"}
     steps = [{"n": 1, "name": "Read the table + history (Python)", "role": "ACTION"},
              {"n": 2, "name": "New pairs + similar past cases (VPS)", "role": "ACTION"},
@@ -67,5 +66,5 @@ def main(input):
               "ai_prompt_tokens": _int(input.get("judge_pt")), "ai_completion_tokens": _int(input.get("judge_ct"))},
              {"n": 5, "name": "Store rows, measure agreement and kappa (Python)", "role": "WORKFLOW"}]
     return {"line": line, "kappa": kappa, "n": str(n), "agree": _pct(agree, n), "caught_not": f"{c_not}/{nots}",
-            "caught_accept": f"{c_acc}/{accs}", "said_yes": yes_rate, "week": week, "post_board": post,
+            "caught_accept": f"{c_acc}/{accs}", "said_yes": yes_rate, "week": week,
             "board_body_json": json.dumps(board), "steps_json": json.dumps(steps)}

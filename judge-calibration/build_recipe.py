@@ -16,8 +16,9 @@ One data table, judge_calibration: one row per (offer, reply) pair (338 backfill
                                             4 Python prep_label.py   IF new: 5 Label function   6 Python prep_judge.py (blindness check)
                                             IF any to judge: 7 Judge function   8 Python rows.py   9 foreach add row
                                             10 read again   11 Python metrics.py (last 60 judged: agreement, kappa, catch rates)
-                                            IF Monday and not a test: 12 VPS /judge/board (one board line a week; bob-alert if kappa < 0.2)
-                                            13 Build Ledger   14 return the line
+                                            12 VPS /judge/board (every run; the VPS keeps one line per ISO week, skips tests)
+                                            12b/12c a failed board call fails the job   13 Build Ledger   14 return the line
+                                            catch: E1 VPS /judge/alert (bob-alert with recipe URL + job URL, WR2)   E2 stop with error
   [ALF] LF  | Judge calibration | Label     ONE Model Gateway call: label each reply ACCEPT / CHANGE / REJECT / OTHER (sees the reply)
   [ALF] LF  | Judge calibration | Judge     ONE Model Gateway call: predict ACCEPT / NOT from the offer + past cases (never the reply)
   [ALF] API | Judge calibration | Run now   POST /judge-calibration-v1/run {test} -> Run async -> 200 accepted (G47)
@@ -25,7 +26,7 @@ One data table, judge_calibration: one row per (offer, reply) pair (338 backfill
 
 Deliberate changes from the blueprint: two AI functions instead of one call (the blueprint itself flagged that one call cannot be
 blind: the labeller must see the reply and the judge must not), each job still makes one call per function (H02). Runs daily, at most
-20 new pairs a run, so every AI request stays inside the 10,000-token cap (WA4); the board line still goes up once a week (Mondays).
+20 new pairs a run, so every AI request stays inside the 10,000-token cap (WA4); the board keeps one line a week (VPS idempotency).
 Similar past cases are picked on the VPS (TF-IDF), because the logs live there. Test runs (test=yes) use fictional pairs from the VPS,
 are stored with is_test=yes and their own run_id, are measured on their own, and never reach the board.
 Re-run this script, wk lint, push --dry-run, push, stop/start the recipes."""
@@ -67,6 +68,7 @@ H.uid = DO.U
 dp, pill, f, BR = DO.dp, DO.pill, DO.f, DO.BR
 py = lambda alias, k: pill("py_eval", alias, "output", k)
 fnres = lambda alias, k: pill("workato_recipe_function", alias, "result", k)
+IDS = json.load(open(os.path.join(HERE, "ids.json"))) if os.path.exists(os.path.join(HERE, "ids.json")) else {}
 GW = {"account_id": DO.GW_CONN, "keyword": "application", "provider": "rest", "skip_validation": False}
 
 
@@ -153,26 +155,32 @@ def run_recipe():
                      "metrics.py", {"rows_json": rows_in("read_again"), "cols_json": cols, "test": test, "run_id": py("history", "run_id"),
                                     "today": DO.TODAY, "label_pt": fnres("label", "prompt_tokens"), "label_ct": fnres("label", "completion_tokens"),
                                     "judge_pt": fnres("judge", "prompt_tokens"), "judge_ct": fnres("judge", "completion_tokens")},
-                     ["line", "kappa", "n", "agree", "caught_not", "caught_accept", "said_yes", "week", "post_board", "board_body_json", "steps_json"])
+                     ["line", "kappa", "n", "agree", "caught_not", "caught_accept", "said_yes", "week", "board_body_json", "steps_json"])
     m = lambda k: py("metrics", k)
-    brd = DO.if_eq(p, "if_monday", m("post_board"), "yes", "11b CONTROL: Mondays only, never in a test: one board line a week",
-                   [DO.call_vps(p, "post_line", "/judge/board", m("board_body_json"),
-                                "12 ACTION: the weekly line on the Loop board; bob-alert if kappa < 0.2 (VPS, idempotent per week)"),
-                    DO.py_step(p, "posted", "12b DETERMINISTIC: did the board line really land?", "posted.py",
-                               {"vps_json": DO.vps_json("post_line")}, ["ok", "short", "alert", "error"]),
-                    DO.if_eq(p, "if_posted", py("posted", "ok"), "no", "12c CONTROL: a failed board write fails the job (G-new)",
-                             [stop("stop_board", "board line not written", dp("py_eval", "posted", "output", "error"))])])
+    post = DO.call_vps(p, "post_line", "/judge/board", m("board_body_json"),
+                       "12 ACTION: the line to the Loop board on every run; the VPS keeps one line per ISO week (first run of the week "
+                       "wins, so a failed Monday catches up on Tuesday) and skips tests")
+    posted = DO.py_step(p, "posted", "12b DETERMINISTIC: did the board call really succeed?", "posted.py",
+                        {"vps_json": DO.vps_json("post_line")}, ["ok", "short", "alert", "error"])
+    posted_if = DO.if_eq(p, "if_posted", py("posted", "ok"), "no", "12c CONTROL: a failed board call fails the job (G162)",
+                         [stop("stop_board", "board line not written", dp("py_eval", "posted", "output", "error"))])
     lg = ledger.ledger_step("judge-calibration", RUN[0], m("steps_json"), DO.U(p, "ledger"), "13 ACTION: Build Ledger (async)")
     done = DO.fn_return(p, "return_line", RUN_OUT, {"status": "ok", "line": m("line"), "kappa": m("kappa"), "n": m("n"),
                                                      "n_new": py("prep_label", "n_new"), "n_found": py("prep_label", "n_found"),
-                                                     "run_id": py("history", "run_id")}, "14 Return the line")
+                                                     "run_id": py("history", "run_id")}, "14 RESPONSE: return the line, the kappa and the counts to the caller")
     ok_if = DO.if_eq(p, "if_pairs", py("prep_label", "ok"), "yes", "4b CONTROL: the VPS answered",
-                     [new_if, rd2, met, brd, lg, done,
+                     [new_if, rd2, met, post, posted, posted_if, lg, done,
                       DO.els(p, "else-no-pairs", [stop("stop_no_pairs", "no pairs", dp("py_eval", "prep_label", "output", "error"))])])
+    err_msg = DO.catch_msg("catch_errors")
+    notify_body = ("={'error' => " + err_msg + ".to_s[0, 400], 'recipe_id' => '" + str(IDS.get("run", "")) + "', 'job_id' => "
+                   + DO.JOB[2:-1] + "}.to_json")   # DO.JOB is the job_id pill in #{...} form; the formula needs the bare _dp
+    notify = DO.call_vps(p, "notify_failure", "/judge/alert", notify_body,
+                         "E1 ACTION: notify (WR2): bob-alert judge-calibration-run with the error, recipe URL and job URL (VPS route)")
     catch = {"keyword": "catch", "as": "catch_errors", "uuid": DO.U(p, "catch"), "skip": False,
              "input": {"max_retry_count": 0, "retry_interval": 2}, "extended_input_schema": [], "extended_output_schema": [],
-             "block": [DO.stop(p, "stop_failed", "=('Judge calibration failed: ' + " + DO.catch_msg("catch_errors") + ".to_s)[0, 900]",
-                               "Then fail the job so the daily Health check sees it")]}
+             "comment": "E CONTROL: on any error, notify then fail (WR2)",
+             "block": [notify, DO.stop(p, "stop_failed", "=('Judge calibration failed: ' + " + err_msg + ".to_s)[0, 900]",
+                                       "E2 CONTROL: then stop with error so the daily Health check sees it")]}
     tryb = {"keyword": "try", "as": "try_pipeline", "uuid": DO.U(p, "try"), "skip": False, "input": {}, "extended_input_schema": [],
             "extended_output_schema": [], "comment": "Monitor the whole job (no retry: a retry would add rows twice)",
             "block": [rd, hist, ctx, pl, ok_if, catch]}
@@ -182,7 +190,7 @@ def run_recipe():
     return {"name": RUN[0], "private": True, "concurrency": 1, "version": 1,
             "description": "Judge calibration: new offer/reply pairs from Bob's logs (VPS); Label call (sees the reply); Judge call (blind, "
                            "offer + past cases only); one row per pair in judge_calibration; agreement, kappa and catch rates over the "
-                           "last 60; Mondays one line on the Loop board. Source: ~/workato/judge-calibration.",
+                           "last 60; the line to the Loop board every run (one per ISO week, kept by the VPS); on error, alert then fail. Source: ~/workato/judge-calibration.",
             "code": trig, "config": [DO.FN, DO.PY, DO.DB, ledger.FN_CONFIG]}
 
 
@@ -197,7 +205,7 @@ def daily_recipe():
                                 sync=False)]
     DO.number(trig)
     r.update(name=DAILY[0], code=trig,
-             description="Judge calibration: every day at 07:00 London, run the test on new pairs (board line on Mondays).")
+             description="Judge calibration: every day at 07:00 London, run the test on new pairs (one board line per week).")
     return r
 
 
@@ -214,9 +222,29 @@ def now_recipe():
     return r
 
 
+ROLE_OF = {"stop": "CONTROL", "try": "CONTROL", "catch": "CONTROL", "if": "CONTROL", "foreach": "CONTROL"}
+NROLE = __import__("re").compile(r"^(\d+[a-z]?|E\d?) [A-Z]+")
+
+
+def roles(recipe):
+    """H03: every step comment starts 'N ROLE:'. Steps the shared helpers left without one get their number and a role here."""
+    def walk(c):
+        for b in c.get("block") or []:
+            cm = (b.get("comment") or "").strip()
+            if b.get("keyword") != "else" and not NROLE.match(cm):
+                kw, name = b.get("keyword"), b.get("name") or ""
+                role = ROLE_OF.get(kw) or ("RESPONSE" if name in ("return_result", "return_response") else
+                                           "DETERMINISTIC" if b.get("provider") == "py_eval" else
+                                           "JUDGEMENT ONLY" if b.get("provider") == "open_ai_utility" else "ACTION")
+                b["comment"] = f"{b.get('number', 0)} {role}: " + (cm[0].lower() + cm[1:] if cm else (b.get("as") or kw).replace("_", " "))
+            walk(b)
+    walk(recipe["code"])
+    return recipe
+
+
 if __name__ == "__main__":
     import ai_fallback as AIF   # Model Gateway first, AI by Workato if it fails (16 Dec 2026)
-    w = lambda n, o: json.dump(o, open(os.path.join(OUT, n), "w"), indent=2)
+    w = lambda n, o: json.dump(roles(o) if n.endswith(".recipe.json") else o, open(os.path.join(OUT, n), "w"), indent=2)
     w(VPS[1], vps_recipe())
     w(LABEL[1], AIF.wrap(ai_recipe("label")))
     w(JUDGE[1], AIF.wrap(ai_recipe("judge")))
