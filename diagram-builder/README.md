@@ -12,7 +12,7 @@ independent visual check scores it 4/5 or more on every point.
 | Start (API) | Formula | Validate the brief, make a run id, record the run, start Run in the background, answer `accepted` |
 | 1 | Formula | Check brand and format, trim the brief, build ONE model request |
 | 2 | AI | ONE Model Gateway call drafts the words only: title, 3 to 6 stages (label, caption, icon), an optional band, up to 3 outcome chips |
-| 3 | Formula | Python enforces the rules: word caps, 3 to 6 stages, a fixed icon set, British spelling, no dashes, no number the brief does not contain |
+| 3 | Formula | Python enforces the rules: word caps (captions 4 to 8 words), 3 to 6 stages, a fixed icon set, British spelling, no dashes, no number or number word the brief does not contain, no caption repeating its label |
 | 4 | Action | The VPS draws it (HTML to PNG with Playwright) and sends it to the Graphics check recipe |
 | 5 | Formula | Passed only if the check says PASS and every score is 4 or more; otherwise `needs_review` with the check's fixes |
 | Result (API) | Action | Read the run's state: running, passed, needs_review, refused or failed, the PNG link and the scores |
@@ -34,8 +34,11 @@ python3 dg.py make --fail --brief "..."   # forced failure: proves the catch and
 
 - **Portrait by default (1080x1350).** The first layout was 16:9 with five columns. The Graphics check scored it 3 out of 5 for
   reading on a phone, twice. The same content as a portrait stack scored 5. Landscape stays for decks.
-- **The layout fills the page.** With three stages the first version left the bottom half empty and scored 3 on composition, so
-  cards and type now scale with the number of stages.
+- **The layout fills the page.** Type and spacing are fitted to the free height in the browser, so three stages get big type and six
+  still fit above the logo. At five or six stages, or when the check says the text is hard to read, a compact mode drops the
+  subtitle. A six-step diagram that scored 3 now passes.
+- **Safe retries.** Rendering is idempotent per run (a retry never runs the check twice), alerts are idempotent per job, and a
+  failed save fails the job, so a run never sits on "running".
 - **Run state on the VPS, not a data table.** Our workspace is at Workato's 100 data table limit, so each run is one small JSON file
   behind start, finish and result routes.
 - **Render and check in one VPS call,** so the image never passes through Workato.
