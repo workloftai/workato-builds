@@ -8,8 +8,15 @@ recipes in Alf Builds. Bob's transcripts and the board key stay on the VPS, neve
        test=yes returns fictional pairs and examples (nothing real leaves the VPS in a test).
   POST /judge/board {week, line, kappa, n, test}
        -> {status, todo_id, short, created, alert, error}
-       One Loop board item per ISO week (marker [judge-calibration <week>]), last week's open one is closed; then
-       bob-alert fail judge-calibration when kappa < 0.2 or not measurable, bob-alert ok otherwise. test=yes writes nothing.
+       Called by every run (daily). At most one Loop board item per ISO week (marker [judge-calibration <week>]): the first
+       successful call of the week creates it (and closes older weeks' open ones); later calls that week find it in ANY status
+       (open, done, killed...) and change nothing, so there is no close/reopen churn. Then bob-alert fail judge-calibration when
+       kappa is not measurable (or below KAPPA_FLOOR, if one is set), ok otherwise; and bob-alert ok judge-calibration-run (the
+       job ran). test=yes writes nothing.
+  POST /judge/alert {error, recipe_id, job_id}
+       -> {status, alert, error}
+       The Run recipe's catch block (WR2): bob-alert fail judge-calibration-run with the error, the recipe URL and the job URL
+       (a Bob-owned board item + Alfred escalation, the house alert route). Cleared by the next successful /judge/board call.
 Rules with one right answer (which rows count, metrics, thresholds) live in the recipe's Python; this file reads logs and writes the board."""
 import glob
 import hashlib
@@ -28,7 +35,10 @@ PROJECTS = os.path.expanduser("~/.claude/projects/*/*.jsonl")
 OFFER = re.compile(r"(want me to|shall i|should i|do you want|happy for me to|ok to|okay to|go ahead\?|say (go|yes))", re.I)
 SOURCE = "bob-jobs"   # gary_todos.source has a check constraint (bob-jobs is allowed); the marker in last_update identifies the build
 ALERT_KEY = "judge-calibration"
-KAPPA_FLOOR = 0.2
+RUN_KEY = "judge-calibration-run"   # job failures (catch block), separate from the metric alert
+APP = "https://app.workato.com"
+KAPPA_FLOOR = None  # 28 Dec: no judge gates anything yet and today's kappa (~0.1) is the known baseline, so a floor would nag daily.
+                    # Alert only when the metric cannot be measured. Set a number again once a judge is used for decisions.
 BOB_ALERT = os.path.expanduser("~/.local/bin/bob-alert")
 FICTION = [
     {"offer": "The bakery rota sheet is ready. Want me to email it to the three shift leads now?", "reply": "yes send it"},
@@ -124,14 +134,16 @@ def board(req):
     if str(req.get("test") or "").lower() in ("yes", "true", "1"):
         return {"status": "ok", "todo_id": "test", "short": "test", "created": False, "alert": "skipped (test)", "error": ""}
     marker = f"[judge-calibration {week}]"
-    mine = [t for s in ("open", "in_progress", "blocked") for t in db.list_todos(status=s, limit=200)
-            if (t.get("last_update") or "").startswith("[judge-calibration ")]
-    found = next((t for t in mine if (t.get("last_update") or "").startswith(marker)), None)
-    if found:
-        row, created = found, False
+    import urllib.parse
+    this_week = json.loads(db._req("/gary_todos?select=id,status,last_update&last_update=like."
+                                   + urllib.parse.quote(marker + "*") + "&limit=5") or b"[]")
+    if this_week:   # already made this week, in any status: never re-create or reopen
+        row, created = this_week[0], False
     else:
-        for t in mine:   # last week's line is replaced, not stacked
-            db.set_status(t["id"], "done")
+        for s_ in ("open", "in_progress", "blocked"):   # older weeks' lines are replaced, not stacked
+            for t in db.list_todos(status=s_, limit=200):
+                if (t.get("last_update") or "").startswith("[judge-calibration "):
+                    db.set_status(t["id"], "done")
         due = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
         row = db.add_todo(f"Judge calibration {week}: {line}"[:200], body=line, tag="loop", source=SOURCE, owner="bob",
                           stage="research", default_action="kill", due_at=due, last_update=marker)
@@ -140,11 +152,30 @@ def board(req):
         kappa = float(req.get("kappa"))
     except (TypeError, ValueError):
         kappa = None
-    bad = kappa is None or kappa < KAPPA_FLOOR
+    bad = kappa is None or (KAPPA_FLOOR is not None and kappa < KAPPA_FLOOR)
     args = [BOB_ALERT, "fail", ALERT_KEY, f"Judge calibration {week}: {line}"] if bad else [BOB_ALERT, "ok", ALERT_KEY]
     try:
         r = subprocess.run(args, capture_output=True, text=True, timeout=60)
         alert = ("fail" if bad else "ok") + ("" if r.returncode == 0 else f" (bob-alert rc {r.returncode})")
     except Exception as e:
         alert = f"bob-alert error: {type(e).__name__}"
+    try:
+        subprocess.run([BOB_ALERT, "ok", RUN_KEY], capture_output=True, text=True, timeout=60)   # the job ran end to end
+    except Exception:
+        pass
     return {"status": "ok", "todo_id": row["id"], "short": row["id"][:8], "created": created, "alert": alert, "error": ""}
+
+
+def alert(req):
+    err = re.sub(r"\s+", " ", str(req.get("error") or "unknown error")).strip()[:400]
+    rid, jid = str(req.get("recipe_id") or "").strip(), str(req.get("job_id") or "").strip()
+    if not re.fullmatch(r"\d{4,12}", rid):
+        return {"status": "failed", "alert": "", "error": "need recipe_id (digits)"}
+    recipe_url = f"{APP}/recipes/{rid}"
+    job_url = f"{recipe_url}/job/{jid}" if re.fullmatch(r"[A-Za-z0-9-]{6,60}", jid) else recipe_url + "#jobs"
+    msg = f"Judge calibration job failed: {err} | recipe {recipe_url} | job {job_url}"
+    try:
+        r = subprocess.run([BOB_ALERT, "fail", RUN_KEY, msg], capture_output=True, text=True, timeout=60)
+        return {"status": "ok" if r.returncode == 0 else "failed", "alert": "fail", "error": "" if r.returncode == 0 else f"bob-alert rc {r.returncode}"}
+    except Exception as e:
+        return {"status": "failed", "alert": "", "error": f"{type(e).__name__}: {e}"[:200]}

@@ -12,16 +12,18 @@ and the person answers. Every new offer/reply pair gets:
 3. **Metrics** (Python, no AI): over the last 60 judged pairs, agreement, Cohen's kappa (agreement corrected for chance) and how many
    of the person's nos and yeses the judge caught. CHANGE and REJECT count as NOT; OTHER is left out.
 
-Once a week (Mondays) one line goes on the team board, for example
-`judge agreed 53% on the last 60 calls, caught 3 of 31 nos and 29 of 29 yeses, said yes 95%, kappa 0.09`,
-and an alert is raised while kappa is below 0.2.
+Every run sends one line to the team board, and the board keeps one per week (the first successful run of the week), for example
+`judge agreed 53% on the last 60 calls, caught 3 of 31 nos and 29 of 29 yeses, said yes 95%, kappa 0.09`.
+An alert is raised when kappa can't be measured, or when a job fails (with the recipe and job links). There is no kappa floor yet:
+nothing is decided by this judge, and kappa about 0.1 is the known baseline, so a floor would alert every week. The line still
+shows kappa and the yes-rate, so an always-yes judge stays visible. A floor comes back once a judge is used for decisions.
 
 ## Recipes (Workato, one project)
 
 | Recipe | What it does |
 |---|---|
 | REC Daily | 07:00 Europe/London, starts Run |
-| LF Run | read the table, ask the VPS for new pairs + similar past cases, Label, Judge, store, measure, board line on Mondays |
+| LF Run | read the table, ask the VPS for new pairs + similar past cases, Label, Judge, store, measure, send the board line; on any error, alert then fail |
 | LF Label | one Model Gateway call: label the replies |
 | LF Judge | one Model Gateway call: blind predictions |
 | LF VPS call | the one HTTP connection to the VPS (the logs and the board key stay there) |
