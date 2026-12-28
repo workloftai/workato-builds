@@ -2,7 +2,7 @@
 
 Every chat request to our assistant agent goes through a sync Workato API first: one Model Gateway call says USE an existing recipe, CHANGE one, NEW (plan a recipe first) or NONE, Python checks the recipe really exists and attaches how to run it, and every decision is logged. The agent's first reply must name the recipe; a weekly line shows how often it followed the verdict.
 
-6 recipes, 57 steps: 2 AI, 5 formula/Python, 25 action, 25 control (2 probabilistic, 55 deterministic).
+6 recipes, 57 steps: 2 AI, 5 formula/Python, 23 action, 27 control (2 probabilistic, 55 deterministic).
 
 _Generated from the recipe JSON by `tools/docgen.py`._
 
@@ -10,9 +10,9 @@ _Generated from the recipe JSON by `tools/docgen.py`._
 
 - `POST /recipe-router-v1/route` → **[ALF] API | Recipe router | Route** (request)
 - `[ALF] API | Recipe router | Route` → **[CMN] RF | Build Ledger | Log run** (async)
-- `[ALF] API | Recipe router | Route` → **[ALF] LF | Recipe router | VPS call** (waits)
+- `[ALF] API | Recipe router | Route` → **[ALF] LF | Recipe router | VPS call** (async)
 - `POST /recipe-router-v1/outcome` → **[ALF] API | Recipe router | Outcome** (request)
-- `[ALF] API | Recipe router | Outcome` → **[ALF] LF | Recipe router | VPS call** (waits)
+- `[ALF] API | Recipe router | Outcome` → **[ALF] LF | Recipe router | VPS call** (async)
 - `[ALF] LF | Recipe router | Weekly` → **[ALF] LF | Recipe router | VPS call** (waits)
 - `[ALF] LF | Recipe router | Weekly` → **[CMN] RF | Build Ledger | Log run** (async)
 - `[ALF] LF | Recipe router | Weekly` → **[ALF] LF | Recipe router | VPS call** (waits)
@@ -51,8 +51,8 @@ Recipe router: POST /route {text, source, correlation_id}. ONE Model Gateway cal
 | 18 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Else |  |
 | 19 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Return HTTP response · 200 | 2c RESPONSE: invalid input: failed + reason (G29) |
 | 20 | CONTROL | &nbsp;&nbsp;On error | E CONTROL: on any error, notify then fail (WR2) |
-| 21 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (waits) · [ALF] LF | Recipe router | VPS call | E1 ACTION: notify (WR2): bob-alert recipe-router-run with the error, recipe URL and job URL (VPS route) |
-| 22 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Return HTTP response · 200 | E2 RESPONSE: failed + the error (G29; the hook falls back to keywords) |
+| 21 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (async) · [ALF] LF | Recipe router | VPS call | E1 ACTION: notify (WR2), fired without waiting: bob-alert recipe-router-run with the error, recipe URL and job URL |
+| 22 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | E2 CONTROL: stop with error: the job shows as failed and the caller gets the platform's error answer at once (an API return would end the job as succeeded, G169) |
 
 ## [ALF] API | Recipe router | Outcome
 
@@ -73,8 +73,8 @@ Recipe router: POST /outcome {correlation_id, followed, override_reason, source}
 | 6 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Else |  |
 | 7 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Return HTTP response · 200 | 1c RESPONSE: invalid input: failed + reason (G29) |
 | 8 | CONTROL | &nbsp;&nbsp;On error | E CONTROL: on any error, notify then fail (WR2) |
-| 9 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (waits) · [ALF] LF | Recipe router | VPS call | E1 ACTION: notify (WR2): bob-alert recipe-router-run with the error, recipe URL and job URL (VPS route) |
-| 10 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Return HTTP response · 200 | E2 RESPONSE: failed + the error (G29) |
+| 9 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (async) · [ALF] LF | Recipe router | VPS call | E1 ACTION: notify (WR2), fired without waiting: bob-alert recipe-router-run with the error, recipe URL and job URL |
+| 10 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | E2 CONTROL: stop with error: the job shows as failed and the caller gets the platform's error answer (G169) |
 
 ## [ALF] LF | Recipe router | Weekly
 
