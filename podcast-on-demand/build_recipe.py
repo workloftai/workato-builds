@@ -299,8 +299,8 @@ def records_step(num, alias, comment):
     props = [{"control_type": "text", "label": c["title"], "name": c["id"].replace("-", "_"), "type": "string", "optional": True}
              for c in schema() if c["title"] not in ("Created time", "Last modified time")]
     return {"number": num, "keyword": "action", "provider": "workato_db_table", "name": "get_records", "as": alias,
-            "comment": comment, "dynamicPickListSelection": {"table_id": "podcast_runs"}, "input": {"table_id": RUNS_TABLE},
-            "extended_input_schema": [], "extended_output_schema": [
+            "comment": comment, "dynamicPickListSelection": {"table_id": "podcast_runs"}, "input": {"table_id": RUNS_TABLE, "limit": "1000"},
+            "extended_input_schema": [{"control_type": "integer", "label": "Limit", "name": "limit", "type": "integer", "optional": True}], "extended_output_schema": [
                 {"label": "Records", "name": "records", "type": "array", "of": "object", "properties": props}],
             "uuid": f"pod-{alias.replace('_', '-')}"[:36], "skip": False}
 
