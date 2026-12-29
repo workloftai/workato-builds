@@ -356,8 +356,8 @@ def api_result_recipe():
     c = run_cols()
     get = {"number": 1, "keyword": "action", "provider": "workato_db_table", "name": "get_records", "as": "find_run",
            "comment": "1 Read the run rows (get_records ignores the column filter, gotcha G05; matched in Python).",
-           "dynamicPickListSelection": {"table_id": "carousel_runs"}, "input": {"table_id": RUNS_TABLE},
-           "extended_input_schema": [],
+           "dynamicPickListSelection": {"table_id": "carousel_runs"}, "input": {"table_id": RUNS_TABLE, "limit": "1000"},
+           "extended_input_schema": [{"control_type": "integer", "label": "Limit", "name": "limit", "type": "integer", "optional": True}],
            "extended_output_schema": [{"label": "Records", "name": "records", "type": "array", "of": "object",
                                        "properties": [{"control_type": "text", "label": k, "name": c[k], "type": "string", "optional": True} for k in RUN_COLS]}],
            "uuid": "lc-api-find-run", "skip": False}
