@@ -12,15 +12,35 @@ def main(input):
         rows = []
     cols = json.loads(input.get("cols_json") or "{}")   # field name -> column id
     get = lambda r, k: r.get(cols.get(k, k), r.get(k))
-    picked = []
+    today = str(input.get("today") or "")[:10]
+    # Cap on rules sent to the AI (28 Dec, from Silk Data's 151 KB rulebook): row build=recipe-recipe key=max_ai_rules in the shared
+    # build_settings table (H07); house rules never count against it and are always sent.
+    cap = 30
+    try:
+        srows = json.loads(input.get("settings_rows_json") or "[]") or []
+        scols = json.loads(input.get("settings_cols_json") or "{}") or {}
+        sget = lambda r, k: r.get(scols.get(k, k), r.get(k))
+        for r in srows:
+            if str(sget(r, "build")) == "recipe-recipe" and str(sget(r, "key")) == "max_ai_rules":
+                cap = max(5, int(float(str(sget(r, "value")))))
+    except Exception:
+        pass
+    picked, expired = [], 0
+    total_active = total_stale = 0
     for r in rows:
         if str(get(r, "active")).lower() in ("false", "0"):
             continue
+        kind, rb = str(get(r, "kind") or ""), str(get(r, "review_by") or "")[:10]
+        stale = kind != "house" and bool(rb) and bool(today) and rb < today   # past review date: kept, ranked last (M2)
+        total_active += 1
+        total_stale += stale
         kws = [k.strip().lower() for k in str(get(r, "keywords") or "").split(",") if k.strip()]
-        hit = "*" in kws or any(re.search(r"(?<![a-z])" + re.escape(k) + r"(?![a-z])", text) for k in kws)
-        if hit:
-            picked.append({"id": str(get(r, "rule_id") or ""), "area": str(get(r, "area") or ""), "kind": str(get(r, "kind") or ""),
-                           "rule": str(get(r, "rule") or ""), "why": str(get(r, "why") or "")})
+        n_hit = sum(1 for k in kws if k != "*" and re.search(r"(?<![a-z])" + re.escape(k) + r"(?![a-z])", text))
+        if "*" in kws or n_hit:
+            expired += stale
+            picked.append({"id": str(get(r, "rule_id") or ""), "area": str(get(r, "area") or ""), "kind": kind,
+                           "rule": str(get(r, "rule") or ""), "why": str(get(r, "why") or ""), "hits": n_hit,
+                           "always": "*" in kws, "stale": stale})
     picked.sort(key=lambda p: (p["kind"] != "gotcha", p["id"]))
     signals = {
         "thresholds": re.findall(r"(?:over|above|under|below|more than|less than|at least|>=?|<=?)\s*[£$€]?\s*[\d,.]+[kmKM%]?", job),
@@ -47,11 +67,30 @@ def main(input):
         extra = [r for r in rows if any(k.strip().lower() in ("gateway", "llm") for k in str(get(r, "keywords") or "").split(","))]
         seen = {p["id"] for p in picked}
         for r in extra:
+            rb = str(get(r, "review_by") or "")[:10]
+            stale = str(get(r, "kind") or "") != "house" and bool(rb) and bool(today) and rb < today
             if str(get(r, "rule_id")) not in seen and str(get(r, "active")).lower() not in ("false", "0"):
                 picked.append({"id": str(get(r, "rule_id") or ""), "area": str(get(r, "area") or ""), "kind": str(get(r, "kind") or ""),
-                               "rule": str(get(r, "rule") or ""), "why": str(get(r, "why") or "")})
+                               "rule": str(get(r, "rule") or ""), "why": str(get(r, "why") or ""), "hits": 1,
+                               "always": False, "stale": stale})
         picked.sort(key=lambda p: (p["kind"] != "gotcha", p["id"]))
+    # Cap the design rules the AI reads: house rules always; the rest ranked by keyword hits, then gotchas before best practice,
+    # then newer rules first (higher number). Tools rules go to the checklist, not the AI, so they are never capped.
+    num = lambda i: int(re.sub(r"\D", "", i) or 0)
+    # Always-apply ('*') rules sit outside the cap like house rules (M1, 28 Dec check). Expired rules stay in, ranked after live ones.
+    house = [p for p in picked if (p["kind"] == "house" or p.get("always")) and p["area"] != "tools"]
+    rest = [p for p in picked if not (p["kind"] == "house" or p.get("always")) and p["area"] != "tools"]
+    rest.sort(key=lambda p: (bool(p.get("stale")), -p.get("hits", 0), p["kind"] != "gotcha", -num(p["id"])))
+    keep, dropped = rest[:cap], rest[cap:]
+    kept_ids = {p["id"] for p in house + keep}
+    picked = [p for p in picked if p["id"] in kept_ids or p["area"] == "tools"]
+    picked.sort(key=lambda p: (p["kind"] != "gotcha", p["id"]))
+    for p in picked:
+        for k in ("hits", "always", "stale"):
+            p.pop(k, None)
     # build-process rules (area tools) go straight to the checklist; the model only needs design rules
     rules_for_ai = "\n".join(f"[{p['id']}] ({p['area']}) {p['rule']}" for p in picked if p["area"] != "tools")
     return {"rules_for_ai": rules_for_ai, "rules_json": json.dumps(picked), "rule_count": str(len(picked)),
+            "rules_capped": str(len(dropped)), "rules_expired": str(expired), "rule_cap": str(cap),
+            "expired_share": str(round(total_stale / total_active, 3) if total_active else 0),
             "signals_json": json.dumps(signals), "trigger_hint": trigger}
