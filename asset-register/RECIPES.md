@@ -232,7 +232,7 @@ Asset register API: POST /review/latest: the latest weekly review and its new hi
 
 ## [ALF] API | Practice radar | Judge
 
-Practice radar, Judge. Weekly: practice changes (MCP spec/SDK releases and advisories, Claude Code, Workato changelog) come in from Bob's box; ONE Model Gateway call says which of OUR assets (asset_register) should change and how; Python keeps only items we sent and assets that exist. Settings in practice_radar_settings.
+Practice radar, Judge. Weekly: practice changes (MCP spec/SDK releases and advisories, Claude Code, Workato changelog) come in from Bob's box; ONE Model Gateway call says which of OUR assets (asset_register) should change and how; Python keeps only items we sent and assets that exist. Settings in build_settings (build=practice-radar).
 
 **Starts as:** API endpoint `POST /asset-register-v1/radar`
 **Input:** run_id, items_json, mode  
@@ -242,7 +242,7 @@ Practice radar, Judge. Weekly: practice changes (MCP spec/SDK releases and advis
 | # | Tag | Step | What it does |
 |---|---|---|---|
 | 1 | CONTROL | Monitor (try) | Monitor the whole job |
-| 2 | ACTION | &nbsp;&nbsp;Data table: read rows · practice_radar_settings | read data table practice_radar_settings (prompt, model route, caps; edit there, no push) |
+| 2 | ACTION | &nbsp;&nbsp;Data table: read rows · build_settings | read data table build_settings (prompt, model route, caps; edit there, no push) |
 | 3 | ACTION | &nbsp;&nbsp;Data table: read rows · practice_radar_seen | read data table practice_radar_seen (items already judged, for the 12-week dedupe) |
 | 4 | ACTION | &nbsp;&nbsp;Data table: read rows · asset_register | read data table asset_register (our assets: the only ids the model may name) |
 | 5 | FORMULA | &nbsp;&nbsp;Python code | validate, drop items judged in the last 12 weeks, cap, build the ONE gateway request with our live assets |
@@ -275,6 +275,5 @@ Practice radar, Judge. Weekly: practice changes (MCP spec/SDK releases and advis
 - **asset_rules**: rule_id, title, severity, enabled, params_json, fix, playbook
 - **asset_findings**: finding_key, rule_id, severity, asset_id, name, evidence, fix, status, first_seen, last_seen, fixed_at, run_id
 - **asset_reviews**: run_id, reviewed_at, n_assets, n_recipes_coded, n_open, n_new, n_fixed, totals_json, digest
-- **practice_radar_settings**: name, system_prompt, model_route, max_items, max_tokens, notes, updated_at
 - **practice_radar_seen**: item_id, source, title, url, item_date, relevance, assets, change, run_id, first_seen
 - **practice_radar_runs**: run_id, run_date, n_in, n_new, n_dupes, top5_json, digest, created_at

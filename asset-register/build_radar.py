@@ -3,7 +3,7 @@
 (runs/latest-radar.txt in ~/workato/recipe-recipe, 8 steps, 1 AI call). Same shape as CIO radar.
 
   [ALF] API | Practice radar | Judge (sync): POST /asset-register-v1/radar {run_id, items_json, mode live|dry}
-      1 ACTION    read practice_radar_settings (prompt, model route, caps; Alf edits here, H05)
+      1 ACTION    read build_settings, rows build=practice-radar (prompt, model route, caps; Alf edits here, H05)
       2 ACTION    read practice_radar_seen (12-week dedupe) and asset_register (the only asset ids the model may name)
       3 WORKFLOW  Python radar_prepare.py: validate, drop seen items, cap 30, ONE gateway request with our live assets
       IF valid: IF anything new:
@@ -20,7 +20,7 @@ sys.path.insert(0, HERE); sys.path.insert(0, os.path.expanduser("~/workato/lib")
 import build_recipe as A
 H, BR, ledger, dp, pill = A.H, A.BR, A.ledger, A.dp, A.pill
 OUT = A.OUT
-ST = {"zip_name": "practice_radar_settings.workato_db_table.json", "name": "practice_radar_settings", "folder": ""}
+ST = {"zip_name": "Common/build_settings.workato_db_table.json", "name": "build_settings", "folder": "Common", "folder_full_path": "Home/Common"}   # shared (H07), rows build=practice-radar
 SN = {"zip_name": "practice_radar_seen.workato_db_table.json", "name": "practice_radar_seen", "folder": ""}
 RN = {"zip_name": "practice_radar_runs.workato_db_table.json", "name": "practice_radar_runs", "folder": ""}
 JUDGE, JUDGE_FILE = "[ALF] API | Practice radar | Judge", "alf_api_practice_radar_judge.recipe.json"
@@ -75,7 +75,7 @@ def judge():
     return {"name": JUDGE, "version": 1, "private": True, "concurrency": 1, "code": trig,
             "description": "Practice radar, Judge. Weekly: practice changes (MCP spec/SDK releases and advisories, Claude Code, Workato changelog) come "
                            "in from Bob's box; ONE Model Gateway call says which of OUR assets (asset_register) should change and how; Python keeps only "
-                           "items we sent and assets that exist. Settings in practice_radar_settings. Source: ~/workato/asset-register.",
+                           "items we sent and assets that exist. Settings in build_settings (build=practice-radar). Source: ~/workato/asset-register.",
             "config": H.CFG_BASE + [{"account_id": H.GW_CONN, "keyword": "application", "provider": "rest", "skip_validation": False}]}
 
 

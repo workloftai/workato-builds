@@ -13,11 +13,12 @@ def main(input):
     with a compact list of our live assets (the model may only name these). No model here."""
     out = {"ok": "false", "error": "", "has_new": "false", "body_json": "", "new_json": "[]", "assets_json": "[]",
            "n_in": "0", "n_new": "0", "n_dupes": "0"}
-    s = (rows_of(input.get("settings_json"), input.get("settings_cols")) or [{}])[0]
+    s = {r["key"]: r.get("value") for r in rows_of(input.get("settings_json"), input.get("settings_cols"))
+         if r.get("key") and r.get("build") == "practice-radar"}   # shared build_settings table (H07): key/value rows, this build only
     prompt, model = s.get("system_prompt") or "", s.get("model_route") or "alf-builds"
     cap, max_tokens = int(s.get("max_items") or 30), int(s.get("max_tokens") or 6000)
     if not prompt:
-        out["error"] = "practice_radar_settings has no system_prompt"
+        out["error"] = "build_settings has no system_prompt row for practice-radar"
         return out
     try:
         items = json.loads(input.get("items_json") or "[]")
