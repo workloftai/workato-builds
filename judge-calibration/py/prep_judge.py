@@ -56,7 +56,7 @@ def main(input):
         if (len(r) >= 12 and r[:120] in it["bob"]) or own:
             out.update(ok="no", error=f"blindness check failed: item {i} or its reply is in its own judge request")
             return out
-    req = {"model": "alf-builds", "max_tokens": 3000, "reasoning_effort": "low",
+    req = {"model": "judge-sonnet", "max_tokens": 8000, "reasoning_effort": "low",   # 28 Dec: Sonnet 5.6 (Alf OK; rerun kappa 0.09 -> ~0.47); thinking stays on, so headroom
            "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]}
     out["judge_request_json"] = json.dumps(req)
     return out

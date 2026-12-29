@@ -129,6 +129,14 @@ def context(req):
     return {"status": "ok", "pairs": new, "n_found": found, "error": ""}
 
 
+def _title(week, line):
+    """Board title within 200 characters (M4): drop whole '; ' parts from the end rather than cutting a number in half."""
+    t = f"Judge calibration {week}: {line}"
+    while len(t) > 200 and "; " in t:
+        t = t.rsplit("; ", 1)[0]
+    return t[:200]
+
+
 def board(req):
     week = str(req.get("week") or "").strip()
     line = str(req.get("line") or "").strip()[:300]
@@ -143,13 +151,18 @@ def board(req):
     this_week = q("body") or q("last_update")   # the marker leads the body (update_todo rewrites last_update, never the body)
     if this_week:   # already made this week, in any status: never re-create or reopen
         row, created = this_week[0], False
+        if row.get("status") in ("open", "in_progress"):   # 28 Dec: keep the open line's title current (newest numbers), body untouched
+            try:
+                db.update_todo(row["id"], title=_title(week, line))
+            except Exception:
+                pass
     else:
         for s_ in ("open", "in_progress", "blocked"):   # older weeks' lines are replaced, not stacked
             for t in db.list_todos(status=s_, limit=200):
                 if (t.get("body") or "").startswith("[judge-calibration ") or (t.get("last_update") or "").startswith("[judge-calibration "):
                     db.set_status(t["id"], "done")
         due = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
-        row = db.add_todo(f"Judge calibration {week}: {line}"[:200], body=f"{marker} {line}", tag="loop", source=SOURCE, owner="bob",
+        row = db.add_todo(_title(week, line), body=f"{marker} {line}", tag="loop", source=SOURCE, owner="bob",
                           stage="research", default_action="kill", due_at=due, last_update=marker)
         created = True
     try:

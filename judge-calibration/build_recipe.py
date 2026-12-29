@@ -49,6 +49,7 @@ import ledger  # noqa: E402
 DEV = os.path.expanduser("~/workato/wk-dev")
 OUT = os.path.join(DEV, "Alf Builds")
 TABLE = {"zip_name": "judge_calibration.workato_db_table.json", "name": "judge_calibration", "folder": ""}
+DO_TABLE = {"zip_name": "daily_options.workato_db_table.json", "name": "daily_options", "folder": ""}   # 28 Dec: option-order test rows
 VPS = ("[ALF] LF | Judge calibration | VPS call", "alf_lf_judge_calibration_vps_call.recipe.json")
 LABEL = ("[ALF] LF | Judge calibration | Label", "alf_lf_judge_calibration_label.recipe.json")
 JUDGE = ("[ALF] LF | Judge calibration | Judge", "alf_lf_judge_calibration_judge.recipe.json")
@@ -151,11 +152,13 @@ def run_recipe():
                       [pj, pj_if, DO.els(p, "else-label", [stop("stop_label", "label failed", dp("workato_recipe_function", "label", "result", "error"))])])
     new_if = DO.if_eq(p, "if_new", py("prep_label", "has_new"), "yes", "4c CONTROL: any new pairs since the last run?", [lab, lab_if])
     rd2 = DO.read_table(p, "read_again", "10 ACTION: read judge_calibration again (with today's rows)")
+    rdo = DO.read_table(p, "read_options", "10b ACTION: read daily_options (the option-order test rows from Judge pick)", table=DO_TABLE)
     met = DO.py_step(p, "metrics", "11 DETERMINISTIC: last 60 judged pairs: agreement, kappa, nos caught, yeses caught, how often it said yes",
-                     "metrics.py", {"rows_json": rows_in("read_again"), "cols_json": cols, "test": test, "run_id": py("history", "run_id"),
+                     "metrics.py", {"rows_json": rows_in("read_again"), "cols_json": cols,
+                                    "do_rows_json": rows_in("read_options"), "do_cols_json": json.dumps(DO.cols(DO_TABLE)), "test": test, "run_id": py("history", "run_id"),
                                     "today": DO.TODAY, "label_pt": fnres("label", "prompt_tokens"), "label_ct": fnres("label", "completion_tokens"),
                                     "judge_pt": fnres("judge", "prompt_tokens"), "judge_ct": fnres("judge", "completion_tokens")},
-                     ["line", "kappa", "n", "agree", "caught_not", "caught_accept", "said_yes", "week", "board_body_json", "steps_json", "is_test"])
+                     ["line", "kappa", "kappa_low", "kappa_high", "probe", "n", "agree", "caught_not", "caught_accept", "said_yes", "week", "board_body_json", "steps_json", "is_test"])
     m = lambda k: py("metrics", k)
     post = DO.call_vps(p, "post_line", "/judge/board", m("board_body_json"),
                        "12 ACTION: the line to the Loop board on every run; the VPS keeps one line per ISO week (first run of the week "
@@ -170,7 +173,7 @@ def run_recipe():
                                                      "n_new": py("prep_label", "n_new"), "n_found": py("prep_label", "n_found"),
                                                      "run_id": py("history", "run_id")}, "14 RESPONSE: return the line, the kappa and the counts to the caller")
     ok_if = DO.if_eq(p, "if_pairs", py("prep_label", "ok"), "yes", "4b CONTROL: the VPS answered",
-                     [new_if, rd2, met, post, posted, posted_if, lg, done,
+                     [new_if, rd2, rdo, met, post, posted, posted_if, lg, done,
                       DO.els(p, "else-no-pairs", [stop("stop_no_pairs", "no pairs", dp("py_eval", "prep_label", "output", "error"))])])
     err_msg = DO.catch_msg("catch_errors")
     notify_body = ("={'error' => " + err_msg + ".to_s[0, 400], 'recipe_id' => '" + str(IDS.get("run", "")) + "', 'job_id' => "

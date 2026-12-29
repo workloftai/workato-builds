@@ -2,7 +2,7 @@
 
 Every day, new offer/reply pairs between an assistant agent and the person it works for are labelled by one Model Gateway call that sees the reply and predicted blind by a second call that never does. Python measures agreement, kappa and how many of the person's nos the judge caught over the last 60, and posts one line a week, so an always-yes judge can't hide.
 
-6 recipes, 62 steps: 4 AI, 8 formula/Python, 20 action, 30 control (4 probabilistic, 58 deterministic).
+6 recipes, 63 steps: 4 AI, 8 formula/Python, 21 action, 30 control (4 probabilistic, 59 deterministic).
 
 _Generated from the recipe JSON by `tools/docgen.py`._
 
@@ -65,19 +65,20 @@ Judge calibration: new offer/reply pairs from Bob's logs (VPS); Label call (sees
 | 21 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Else |  |
 | 22 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | CONTROL: fail the job so the daily Health check sees it |
 | 23 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Data table: read rows · judge_calibration | read judge_calibration again (with today's rows) |
-| 24 | FORMULA | &nbsp;&nbsp;&nbsp;&nbsp;Python code | last 60 judged pairs: agreement, kappa, nos caught, yeses caught, how often it said yes |
-| 25 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (waits) · [ALF] LF | Judge calibration | VPS call | the line to the Loop board on every run; the VPS keeps one line per ISO week (first run of the week wins, so a failed Monday catches up on Tuesday) and skips tests |
-| 26 | FORMULA | &nbsp;&nbsp;&nbsp;&nbsp;Python code | 12b DETERMINISTIC: did the board call really succeed? |
-| 27 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;If | 12c CONTROL: a failed board call fails the job (G162) |
-| 28 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | CONTROL: fail the job so the daily Health check sees it |
-| 29 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;If | 12d CONTROL: tests never write a Build Ledger row (the ledger has no test field) |
-| 30 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (async) · [CMN] RF | Build Ledger | Log run | Build Ledger (async) |
-| 31 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Return result | RESPONSE: return the line, the kappa and the counts to the caller |
-| 32 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Else |  |
-| 33 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | CONTROL: fail the job so the daily Health check sees it |
-| 34 | CONTROL | &nbsp;&nbsp;On error | E CONTROL: on any error, notify then fail (WR2) |
-| 35 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (waits) · [ALF] LF | Judge calibration | VPS call | E1 ACTION: notify (WR2): bob-alert judge-calibration-run with the error, recipe URL and job URL (VPS route) |
-| 36 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | E2 CONTROL: then stop with error so the daily Health check sees it |
+| 24 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Data table: read rows · daily_options | 10b ACTION: read daily_options (the option-order test rows from Judge pick) |
+| 25 | FORMULA | &nbsp;&nbsp;&nbsp;&nbsp;Python code | last 60 judged pairs: agreement, kappa, nos caught, yeses caught, how often it said yes |
+| 26 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (waits) · [ALF] LF | Judge calibration | VPS call | the line to the Loop board on every run; the VPS keeps one line per ISO week (first run of the week wins, so a failed Monday catches up on Tuesday) and skips tests |
+| 27 | FORMULA | &nbsp;&nbsp;&nbsp;&nbsp;Python code | 12b DETERMINISTIC: did the board call really succeed? |
+| 28 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;If | 12c CONTROL: a failed board call fails the job (G162) |
+| 29 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | CONTROL: fail the job so the daily Health check sees it |
+| 30 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;If | 12d CONTROL: tests never write a Build Ledger row (the ledger has no test field) |
+| 31 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (async) · [CMN] RF | Build Ledger | Log run | Build Ledger (async) |
+| 32 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Return result | RESPONSE: return the line, the kappa and the counts to the caller |
+| 33 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Else |  |
+| 34 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | CONTROL: fail the job so the daily Health check sees it |
+| 35 | CONTROL | &nbsp;&nbsp;On error | E CONTROL: on any error, notify then fail (WR2) |
+| 36 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Call recipe function (waits) · [ALF] LF | Judge calibration | VPS call | E1 ACTION: notify (WR2): bob-alert judge-calibration-run with the error, recipe URL and job URL (VPS route) |
+| 37 | CONTROL | &nbsp;&nbsp;&nbsp;&nbsp;Stop job (with error) | E2 CONTROL: then stop with error so the daily Health check sees it |
 
 ## [ALF] LF | Judge calibration | Label
 
@@ -133,7 +134,7 @@ Calls the render service on the VPS for Judge calibration: /judge/context (new o
 | # | Tag | Step | What it does |
 |---|---|---|---|
 | 1 | CONTROL | Monitor (try) | CONTROL: retry a flaky call twice (WR1), then report it |
-| 2 | ACTION | &nbsp;&nbsp;HTTP request · POST #{_dp('{"pill_type": "output", "provider": "workato_recipe_function", "line": "trigger", "path": ["parameters", "path"]}')} | POST the render service on the VPS (/judge/context or /judge/board). Bob's logs and the board key live there, never in Workato. |
+| 2 | ACTION | &nbsp;&nbsp;HTTP request · POST #{_dp('{"pill_type": "output", "provider": "workato_recipe_function", "line": "trigger", "path": ["parameters", "path"]}')} | POST the render service on the VPS (/options/context, /options/pick, /options/alert or /dojo/notify). Bob's logs and the board key live there, never in Workato. |
 | 3 | ACTION | &nbsp;&nbsp;Return result | RESPONSE: return the VPS answer as JSON |
 | 4 | CONTROL | &nbsp;&nbsp;On error | CONTROL: catch vps |
 | 5 | ACTION | &nbsp;&nbsp;&nbsp;&nbsp;Return result | RESPONSE: report the failure to the caller |
