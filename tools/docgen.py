@@ -136,6 +136,9 @@ def load_build(b):
                         "connections": conns, "concurrency": r.get("concurrency")})
     tables = []
     for t in b.get("tables", []):
+        if not os.path.exists(os.path.join(d, t)):   # settings tables moved to Common/build_settings (28 Dec)
+            print(f"docgen: skipping missing table {t}", file=sys.stderr)
+            continue
         tj = json.load(open(os.path.join(d, t)))
         tables.append({"name": tj["name"], "columns": [c["title"] for c in tj["schema"] if not c.get("hidden")]})
     tally = {k: sum(1 for r in recipes for s in r["steps"] if s["tag"] == k) for k in ("AI", "FORMULA", "ACTION", "CONTROL")}
