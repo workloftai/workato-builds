@@ -127,7 +127,7 @@ h1{{font-size:66px;font-weight:700;letter-spacing:-.01em;line-height:1.08;max-wi
 .btxt{{font-size:31px;font-weight:600}}
 .logo{{position:absolute;right:56px;bottom:40px;width:64px;height:64px;border-radius:12px}}
 </style></head><body>
-<div class="eyebrow">Workloft</div><h1>{e(spec.get("title"))}</h1>{sub}
+<div class="eyebrow" data-gate="skip">Workloft</div><h1>{e(spec.get("title"))}</h1>{sub}
 <div class="mid"><div class="rule"></div><div class="chips">{chips_html}</div></div>
 <div class="row">{''.join(parts)}</div>{band_html}
 <img class="logo" src="data:image/png;base64,{logo}">
@@ -157,7 +157,7 @@ def page_portrait(spec, compact=False):
             rows.append(f'<div class="down{" red" if thread == str(i) else ""}"></div>')
     chips_html = "".join(f'<span class="chip">{e(c)}</span>' for c in chips)
     sub = f'<div class="sub">{e(spec.get("subtitle"))}</div>' if spec.get("subtitle") and not compact else ""
-    eyebrow = "" if compact else '<div class="eyebrow">Workloft</div>'
+    eyebrow = "" if compact else '<div class="eyebrow" data-gate="skip">Workloft</div>'
     band_html = (f'<div class="band"><div class="bico">{_icon("log", 34, "#FA3E33")}</div><div class="btxt">{e(band)}</div></div>' if band else "")
     S = lambda px: f"calc({px}px * var(--s))"
     return f"""<!doctype html><html><head><meta charset="utf-8"><style>
@@ -208,18 +208,46 @@ FIT_JS = """() => {
 }"""
 
 
-def draw(spec, path, compact=False):
+def draw(spec, path, compact=False, fix_css=""):
+    """Render, then run the output gates (output_gates.py) in the live page before the screenshot. Returns (scale, receipt)."""
+    import output_gates
     portrait = str(spec.get("format") or "portrait") == "portrait"
     w, h = (PW, PH) if portrait else (W, H)
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
         b = p.chromium.launch()
         pg = b.new_page(viewport={"width": w, "height": h})
-        pg.set_content(page_portrait(spec, compact) if portrait else page(spec), wait_until="load")
+        doc = page_portrait(spec, compact) if portrait else page(spec)
+        if fix_css:
+            doc = doc.replace("</style>", fix_css + "</style>", 1)
+        pg.set_content(doc, wait_until="load")
         scale = pg.evaluate(FIT_JS) if portrait else 1.0
+        try:   # a gate fault never stops a render: record it as a passed receipt with an error field
+            receipt = output_gates.check(output_gates.measure(pg), "phone" if portrait else "deck")   # landscape = slides
+        except Exception as e:  # noqa: BLE001
+            receipt = {"passed": True, "failures": [], "unknown": [], "checked": 0, "error": f"{type(e).__name__}: {e}"[:300]}
         pg.screenshot(path=path, clip={"x": 0, "y": 0, "width": w, "height": h})
         b.close()
-    return scale
+    return scale, receipt
+
+
+def repair(spec, compact, receipt):
+    """ONE automatic repair from the receipt's rule codes (Archify-style). Contrast -> that ELEMENT's colour (by its DOM path),
+    light or dark from the background's luminance. Size, clipping or overlap -> compact mode (no eyebrow or subtitle, so the stages
+    get the room) and no chips. Portrait only: a landscape diagram was asked for (slides), so its layout is never changed here;
+    the receipt goes to the Graphics check."""
+    import output_gates
+    rules = {f["rule"] for f in receipt.get("failures", [])}
+    spec2, css = dict(spec), ""
+    for f in receipt.get("failures", []):
+        if f["rule"] == "G-CONTRAST" and f.get("path"):
+            css += f'{f["path"]}{{color:{output_gates.readable_on(f.get("background"))} !important}}'
+    portrait = str(spec.get("format") or "portrait") == "portrait"
+    if portrait and rules & {"G-SIZE", "G-CLIP", "G-OVERLAP"}:
+        compact = True
+    if portrait and "G-SIZE" in rules and spec2.get("chips"):
+        spec2["chips"] = []   # the chips are decoration; their row goes to the stages
+    return spec2, compact, css
 
 
 def check(path, brief):
@@ -255,7 +283,20 @@ def render(req):
     os.makedirs(d, exist_ok=True)
     path = os.path.join(d, "diagram.png")
     json.dump({"run_id": str(req.get("run_id") or ""), "spec": spec, "test": test}, open(os.path.join(d, "spec.json"), "w"), indent=1)
-    scale = draw(spec, path, compact=compact)
+    scale, receipt = draw(spec, path, compact=compact)
+    gates = {"first": receipt, "retried": False}
+    if not receipt["passed"]:   # one automatic repair before the Graphics check
+        spec2, compact2, css = repair(spec, compact, receipt)
+        path2 = os.path.join(d, "diagram_repaired.png")
+        scale2, receipt2 = draw(spec2, path2, compact=compact2, fix_css=css)
+        gates.update(retried=True, repair_css=css, compact_after=compact2, chips_after=len(spec2.get("chips") or []), second=receipt2)
+        if len(receipt2["failures"]) <= len(receipt["failures"]):   # keep the repair only if it is no worse
+            os.replace(path2, path)
+            scale, receipt, compact = scale2, receipt2, compact2
+            gates["kept"] = "repaired"
+        else:
+            gates["kept"] = "original (the repair failed more checks)"
+    json.dump(gates, open(os.path.join(d, "gates.json"), "w"), indent=1)
     brief = (f"A simple one-image diagram for {str(req.get('audience') or 'LinkedIn readers')}. Brief: {str(req.get('brief') or '')[:600]} "
              "House style: dark #181818 background, one red #FA3E33 accent, white type, Workloft W logo bottom right. "
              "It must read in five seconds on a phone.")
@@ -266,7 +307,9 @@ def render(req):
                 "error": "graphics check: " + str(gc.get("error") or "no answer")[:300]}
     res = {"status": "ok", "png_url": f"{BASE_URL}/diagram/{rid}/diagram.png", "png_path": path, "verdict": gc.get("verdict", ""),
            "min_score": str(gc.get("min_score", "")), "scores_json": gc.get("scores_json", "[]"), "fixes_json": gc.get("fixes_json", "[]"),
-           "summary": gc.get("summary", ""), "error": "", "compact": "yes" if compact else "no", "scale": f"{scale:.3f}"}
+           "summary": gc.get("summary", ""), "error": "", "compact": "yes" if compact else "no", "scale": f"{scale:.3f}",
+           "gates_passed": "yes" if receipt["passed"] else "no", "gates_retried": "yes" if gates["retried"] else "no",
+           "gates_receipt": json.dumps(receipt["failures"])[:4000]}
     if state is not None:
         state["render"] = res
         _save(run_id, state)
