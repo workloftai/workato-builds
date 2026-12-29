@@ -58,8 +58,8 @@ def read_table():
     props.append({"control_type": "text", "label": "Record ID", "name": "Record ID", "type": "string", "optional": True})
     return {"number": 0, "keyword": "action", "provider": "workato_db_table", "name": "get_records", "as": "read_issues",
             "comment": "1 ACTION: read data table health_issues (filtered in Python, G05)",
-            "dynamicPickListSelection": {"table_id": "health_issues"}, "input": {"table_id": TABLE},
-            "extended_input_schema": [], "extended_output_schema": [{"label": "Records", "name": "records", "type": "array", "of": "object", "properties": props}],
+            "dynamicPickListSelection": {"table_id": "health_issues"}, "input": {"table_id": TABLE, "limit": "1000"},
+            "extended_input_schema": [{"control_type": "integer", "label": "Limit", "name": "limit", "type": "integer", "optional": True}], "extended_output_schema": [{"label": "Records", "name": "records", "type": "array", "of": "object", "properties": props}],
             "uuid": "hc-read-issues", "skip": False}
 
 

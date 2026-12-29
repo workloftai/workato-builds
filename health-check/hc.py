@@ -11,7 +11,7 @@ The snapshot is built here because only this box has the Developer API token, th
 
 Live recipes = expected.json (recipe ids that must be running). A recipe in Alf Builds that is running and not yet listed is added
 automatically; a recipe is only removed by hand (so a stopped one is never silently dropped)."""
-import datetime, glob, json, os, subprocess, sys
+import datetime, glob, json, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, "py"))
 import checks, wkapi
@@ -181,6 +181,20 @@ def keys_alert(snap, dry):
     """Bob owns the switch (memory feedback-dead-key-find-fallback): board item via bob-alert key 'keys'."""
     dead = [f"{k['name']} {k['status']} (jobs: {', '.join(k['jobs'][:6]) or 'none live'}; switch to {k['fallback']})"
             for k in snap.get("keys") or [] if not k.get("ok")]
+    # 28 Dec 2026: a credit or expired-key error seen in a log is a dead key in use, even when every probe passes
+    # (the probe uses another key file). It used to be listed among the day's issues only; the Anthropic "credit
+    # balance too low" errors of 23-26 Dec went unnoticed. v1.1: key/credit wording only (no bare "expired"), only
+    # hits from the last 24 h (keys.log_hits filters by date), and never for a provider on keys.json's known-dead list.
+    try:
+        cfg = json.load(open(os.path.join(HERE, "keys.json")))
+        dead_pats = [re.compile(p["uses"], re.I) for p in cfg["providers"].values() if p.get("known_dead") and p.get("uses")]
+    except (OSError, ValueError, KeyError, re.error):
+        dead_pats = []
+    word = re.compile(r"credit balance|credits? (are |is )?depleted|insufficient_quota|exceeded your current quota|spend limit|"
+                      r"payment required|HTTP 402|invalid[ _]api[ _]key|API key (not valid|expired)|invalid_grant|"
+                      r"token has been expired or revoked", re.I)
+    dead += [f"log {h['log']}: {h['line'][:140]}" for h in snap.get("log_hits") or []
+             if word.search(h.get("line", "")) and not any(dp.search(h.get("line", "")) for dp in dead_pats)]
     if dry:
         print("bob-alert (dry run):", ("fail keys " + "; ".join(dead)) if dead else "ok keys")
         return
