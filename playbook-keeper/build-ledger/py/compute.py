@@ -17,8 +17,11 @@ def main(input):
     wf = [s for s in steps if role(s) == "WORKFLOW"]
     avoided = sum(math.ceil((num(s.get("chars_in")) + num(s.get("chars_out"))) / 4) for s in wf)
     compact = json.dumps(steps, separators=(",", ":"))
-    return {"steps_total": len(steps), "steps_workflow": len(wf),
+    return {"steps_total": sum(1 for s in steps if role(s) != "REVIEW"), "steps_workflow": len(wf),
             "steps_ai": sum(1 for s in steps if role(s) == "AI"), "steps_action": sum(1 for s in steps if role(s) == "ACTION"),
-            "ai_prompt_tokens": sum(num(s.get("ai_prompt_tokens")) for s in steps),
-            "ai_completion_tokens": sum(num(s.get("ai_completion_tokens")) for s in steps),
+            # REVIEW steps (independent-check rounds, 28 Dec) are counted on their own so check loops are visible, not hidden in AI
+            "ai_prompt_tokens": sum(num(s.get("ai_prompt_tokens")) for s in steps if role(s) != "REVIEW"),
+            "ai_completion_tokens": sum(num(s.get("ai_completion_tokens")) for s in steps if role(s) != "REVIEW"),
+            "review_tokens": sum(num(s.get("ai_prompt_tokens")) + num(s.get("ai_completion_tokens")) + num(s.get("tokens"))
+                                 for s in steps if role(s) == "REVIEW"),
             "est_tokens_avoided": avoided, "steps_json": compact[:4000]}

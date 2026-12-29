@@ -52,7 +52,7 @@ Build Ledger, Log run. Every build calls this once at the end of a job (async). 
 | # | Tag | Step | What it does |
 |---|---|---|---|
 | 1 | CONTROL | Monitor (try) | Monitor the write; retry transient errors twice, then fail the job with the reason. |
-| 2 | FORMULA | &nbsp;&nbsp;Python code | count steps by role, sum real AI tokens, ESTIMATE tokens avoided by workflow steps (chars/4) |
+| 2 | FORMULA | &nbsp;&nbsp;Python code | count steps by role, sum real AI tokens and REVIEW tokens apart, ESTIMATE tokens avoided by workflow steps (chars/4) |
 | 3 | ACTION | &nbsp;&nbsp;Data table: add row · build_ledger | write ONE row to data table build_ledger (one task per job) |
 | 4 | ACTION | &nbsp;&nbsp;Return result | Return what was logged |
 | 5 | CONTROL | &nbsp;&nbsp;On error |  |
@@ -75,4 +75,4 @@ API Platform POST /log: starts Build Ledger | Log run async and returns 202. For
 ## Data tables
 
 - **playbooks**: name, gdoc_id, keywords, owner, updated_at, active
-- **build_ledger**: build, recipe_name, job_ref, run_at, duration_ms, steps_total, steps_workflow, steps_ai, steps_action, ai_prompt_tokens, ai_completion_tokens, est_tokens_avoided, steps_json
+- **build_ledger**: build, recipe_name, job_ref, run_at, duration_ms, steps_total, steps_workflow, steps_ai, steps_action, ai_prompt_tokens, ai_completion_tokens, est_tokens_avoided, steps_json, review_tokens

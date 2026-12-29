@@ -20,9 +20,10 @@ API_FILE = "cmn_api_build_ledger.recipe.json"
 TABLE = {"zip_name": "build_ledger.workato_db_table.json", "name": "build_ledger", "folder": ""}
 PARAMS = [BR.f("build", "Build", optional=False, hint="Build slug, e.g. playbook-keeper"), BR.f("recipe_name", "Recipe name"),
           BR.f("job_ref", "Job ref"), BR.f("started_at", "Started at"), BR.f("duration_ms", "Duration ms"),
-          BR.f("steps_json", "Steps JSON", hint="[{n, name, role WORKFLOW|AI|ACTION, ai_prompt_tokens, ai_completion_tokens, chars_in, chars_out}]")]
+          BR.f("steps_json", "Steps JSON", hint="[{n, name, role WORKFLOW|AI|ACTION|REVIEW, ai_prompt_tokens, ai_completion_tokens, chars_in, chars_out}]")]
 RESULT = [BR.f("status"), BR.f("est_tokens_avoided")]
-INTS = ["duration_ms", "steps_total", "steps_workflow", "steps_ai", "steps_action", "ai_prompt_tokens", "ai_completion_tokens", "est_tokens_avoided"]
+INTS = ["duration_ms", "steps_total", "steps_workflow", "steps_ai", "steps_action", "ai_prompt_tokens", "ai_completion_tokens", "est_tokens_avoided",
+        "review_tokens"]   # 28 Dec: REVIEW steps (independent-check rounds) counted on their own, not in the AI tokens
 
 
 def dp(provider, line, *path):
@@ -82,9 +83,9 @@ def result(alias, vals, comment):
 
 
 def log_run():
-    comp = py_step("compute", "1 DETERMINISTIC: count steps by role, sum real AI tokens, ESTIMATE tokens avoided by workflow steps (chars/4)",
+    comp = py_step("compute", "1 DETERMINISTIC: count steps by role, sum real AI tokens and REVIEW tokens apart, ESTIMATE tokens avoided by workflow steps (chars/4)",
                    "compute.py", {"steps_json": "#{" + prm("steps_json") + "}"},
-                   ["steps_total", "steps_workflow", "steps_ai", "steps_action", "ai_prompt_tokens", "ai_completion_tokens", "est_tokens_avoided", "steps_json"])
+                   ["steps_total", "steps_workflow", "steps_ai", "steps_action", "ai_prompt_tokens", "ai_completion_tokens", "est_tokens_avoided", "review_tokens", "steps_json"])
     ok = result("return_ok", {"status": "logged", "est_tokens_avoided": "#{" + cp("est_tokens_avoided") + "}"}, "3 Return what was logged")
     err = "#{" + dp("catch", "catch_errors", "message") + "}"
     stop = {"number": 0, "keyword": "stop", "as": "stop_failed", "uuid": "bl-stop-failed", "skip": False,
