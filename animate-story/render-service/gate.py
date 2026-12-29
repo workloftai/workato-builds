@@ -7,6 +7,7 @@ phrased so write_scene can apply them.
 Usage (CLI test): python3 gate.py <contact_sheet.png> <beat_plan.json>
 Needs ANTHROPIC_API_KEY in the environment (run via `envq run -- ...`).
 """
+import sys as _cu_sys; _cu_sys.path.insert(0, "/home/workloft/anthropic-spend"); from claude_url import messages_url as _claude_messages_url, base_url as _claude_base_url  # Claude meter, 28 Dec 2026
 import base64
 import json
 import os
@@ -67,7 +68,7 @@ def _call(img_b64, beat_plan_text, sheet_note):
         ] + [{"type": "text", "text": prompt}]}],
     }
     req = urllib.request.Request(
-        "https://api.anthropic.com/v1/messages", data=json.dumps(body).encode(),
+        _claude_messages_url("render-gate"), data=json.dumps(body).encode(),
         headers={"x-api-key": os.environ["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01",
                  "content-type": "application/json"})
     out = json.loads(urllib.request.urlopen(req, timeout=120).read())
